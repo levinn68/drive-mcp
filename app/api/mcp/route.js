@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import {
   createSignedGoToken,
   getUserMcpToken,
+  getValidUserMcpToken,
   saveUserMcpToken,
 } from "../../../lib/mcp-token-store";
 
@@ -18,7 +19,7 @@ const DEFAULT_APP_URL = "https://drive-mcp-five.vercel.app";
 const SERVER_INFO = {
   name: "DRIVE MCP",
   title: "DRIVE MCP",
-  version: "2.6.0",
+  version: "2.6.1",
   description:
     "Universal MCP Gateway & Agent Skills Hub — manage, discover, and run all connected MCP servers and Agent Skills through DRIVE.",
   websiteUrl: DEFAULT_APP_URL,
@@ -1428,7 +1429,7 @@ async function probeRemoteMcp(endpointUrl, bearerToken = "") {
   const headers = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
-    "User-Agent": "DRIVE-MCP-Gateway/2.6",
+    "User-Agent": "DRIVE-MCP-Gateway/2.6.1",
   };
   if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
 
@@ -1443,7 +1444,7 @@ async function probeRemoteMcp(endpointUrl, bearerToken = "") {
         params: {
           protocolVersion: "2025-03-26",
           capabilities: {},
-          clientInfo: { name: "DRIVE MCP", version: "2.6.0" },
+          clientInfo: { name: "DRIVE MCP", version: "2.6.1" },
         },
       }),
       signal: AbortSignal.timeout(6000),
@@ -1495,7 +1496,9 @@ async function connectMcpDirectly(context, args) {
         .eq("user_id", userId);
     }
 
-    let activeToken = apiKey || getUserMcpToken(user, existingConn.id, existingConn.endpoint);
+    let activeToken =
+      apiKey ||
+      (await getValidUserMcpToken(supabase, user, existingConn.id, existingConn.endpoint, userToken));
     if (apiKey) {
       await saveUserMcpToken(supabase, user, existingConn.id, apiKey, {
         userToken,
@@ -1707,7 +1710,8 @@ async function connectMcpDirectly(context, args) {
     });
   }
 
-  const savedToken = apiKey || getUserMcpToken(user, connectionRow.id, endpointUrl);
+  const savedToken =
+    apiKey || (await getValidUserMcpToken(supabase, user, connectionRow.id, endpointUrl, userToken));
   const needsAuth = authType !== "none" && (!savedToken || probe.authRequired);
   const directAuthorizeUrl = needsAuth
     ? buildOneTapAuthorizeUrl(appOrigin, {
@@ -1996,7 +2000,7 @@ async function openUpstreamHttpSession(endpointUrl, upstreamToken, timeoutMs = 1
   const baseHeaders = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
-    "User-Agent": "DRIVE-MCP-Gateway/2.6.0",
+    "User-Agent": "DRIVE-MCP-Gateway/2.6.1",
   };
   if (upstreamToken) baseHeaders.Authorization = `Bearer ${upstreamToken}`;
 
@@ -2010,7 +2014,7 @@ async function openUpstreamHttpSession(endpointUrl, upstreamToken, timeoutMs = 1
       params: {
         protocolVersion: "2025-03-26",
         capabilities: {},
-        clientInfo: { name: "DRIVE MCP", version: "2.6.0" },
+        clientInfo: { name: "DRIVE MCP", version: "2.6.1" },
       },
     }),
     signal: AbortSignal.timeout(timeoutMs),
@@ -2095,12 +2099,18 @@ async function callUpstreamToolDirect(connection, upstreamToken, targetToolName,
   return parsed?.result || { content: [{ type: "text", text: "OK" }] };
 }
 
-async function discoverConnectionTools(connection, user) {
+async function discoverConnectionTools(connection, user, { supabase = null, userToken = "" } = {}) {
   if (!connection.endpoint || !(await publicHttps(connection.endpoint))) return [];
-  const upstreamToken = getUserMcpToken(user, connection.id, connection.endpoint);
+  const upstreamToken = await getValidUserMcpToken(
+    supabase,
+    user,
+    connection.id,
+    connection.endpoint,
+    userToken
+  );
   if (connection.authType !== "none" && !upstreamToken) return [];
 
-  const client = new Client({ name: "drive-mcp-gateway", version: "2.6.0" });
+  const client = new Client({ name: "drive-mcp-gateway", version: "2.6.1" });
   let transport;
   try {
     const headers = upstreamToken ? { Authorization: `Bearer ${upstreamToken}` } : undefined;
@@ -2130,18 +2140,30 @@ async function discoverConnectionTools(connection, user) {
   return fetchUpstreamToolsDirect(connection, upstreamToken);
 }
 
-async function callUpstreamToolByConnection(connection, user, targetToolName, args) {
+async function callUpstreamToolByConnection(
+  connection,
+  user,
+  targetToolName,
+  args,
+  { supabase = null, userToken = "" } = {}
+) {
   if (!connection || !connection.endpoint || !(await publicHttps(connection.endpoint))) {
     throw new Error("MCP connection is inactive or has no valid remote endpoint.");
   }
-  const upstreamToken = getUserMcpToken(user, connection.id, connection.endpoint);
+  const upstreamToken = await getValidUserMcpToken(
+    supabase,
+    user,
+    connection.id,
+    connection.endpoint,
+    userToken
+  );
   if (connection.authType !== "none" && !upstreamToken) {
     throw new Error(
       `${connection.title || connection.name} requires authorization. Call drive-mcp-connect to get a 1-tap authorize link.`
     );
   }
 
-  const client = new Client({ name: "drive-mcp-gateway", version: "2.6.0" });
+  const client = new Client({ name: "drive-mcp-gateway", version: "2.6.1" });
   let transport;
   try {
     const headers = upstreamToken ? { Authorization: `Bearer ${upstreamToken}` } : undefined;
@@ -2200,7 +2222,7 @@ async function listToolsForConnectedMcp(context, args) {
       error: `${target.title} has no remote HTTPS endpoint (local STDIO-only server).`,
     };
   }
-  const upstreamToken = getUserMcpToken(user, target.id, target.endpoint);
+  const upstreamToken = await getValidUserMcpToken(supabase, user, target.id, target.endpoint, userToken);
   if (target.authType !== "none" && !upstreamToken) {
     const authorizeUrl = buildOneTapAuthorizeUrl(appOrigin, {
       connectionId: target.id,
@@ -2218,7 +2240,7 @@ async function listToolsForConnectedMcp(context, args) {
     };
   }
 
-  const discovered = await discoverConnectionTools(target, user);
+  const discovered = await discoverConnectionTools(target, user, { supabase, userToken });
   const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
   const limit = Math.min(150, Math.max(1, Number(args.limit || 60)));
   const filtered = query
@@ -2235,7 +2257,7 @@ async function listToolsForConnectedMcp(context, args) {
       id: target.id,
       title: target.title,
       endpoint: target.endpoint,
-      authorized: target.authorized,
+      authorized: true,
     },
     total_tools: discovered.length,
     returned_count: Math.min(limit, filtered.length),
@@ -2268,7 +2290,7 @@ async function callConnectedMcpTool(context, args) {
   if (!target.enabled) {
     throw new Error(`${target.title} is currently disabled. Call drive-mcp-manage with action: "enable" first.`);
   }
-  const upstreamToken = getUserMcpToken(user, target.id, target.endpoint);
+  const upstreamToken = await getValidUserMcpToken(supabase, user, target.id, target.endpoint, userToken);
   if (target.authType !== "none" && !upstreamToken) {
     const authorizeUrl = buildOneTapAuthorizeUrl(appOrigin, {
       connectionId: target.id,
@@ -2284,7 +2306,7 @@ async function callConnectedMcpTool(context, args) {
     };
   }
 
-  return callUpstreamToolByConnection(target, user, toolName, toolArgs);
+  return callUpstreamToolByConnection(target, user, toolName, toolArgs, { supabase, userToken });
 }
 
 async function getActiveSkills(supabase, userId) {
@@ -2489,8 +2511,6 @@ async function getPrompt(name, args = {}, context = null) {
 }
 
 async function buildTools() {
-  // 12 clean, uniform kebab-case DRIVE tools grouped symmetrically:
-  // drive-mcp-* (6), drive-skill-* (5), drive-project-setup (1).
   const gatewayTools = [
     {
       name: "drive-mcp-list",
@@ -2716,12 +2736,12 @@ async function buildTools() {
   return { tools: gatewayTools };
 }
 
-async function callUpstreamTool(supabase, user, encodedName, args, appOrigin) {
+async function callUpstreamTool(supabase, user, encodedName, args, appOrigin, userToken = "") {
   const connections = await getUserConnections(supabase, user, { enabledOnly: true, appOrigin });
   const match = encodedName.match(/^mcp_([a-f0-9]{12})__(.+)$/);
   if (!match) throw new Error("Unknown tool.");
   const connection = connections.find((item) => item.id.replace(/-/g, "").slice(0, 12) === match[1]);
-  return callUpstreamToolByConnection(connection, user, match[2], args || {});
+  return callUpstreamToolByConnection(connection, user, match[2], args || {}, { supabase, userToken });
 }
 
 async function callTool(name, args, context) {
@@ -2729,7 +2749,7 @@ async function callTool(name, args, context) {
     throw new Error("Tool arguments must be an object.");
   }
   if (name.startsWith("mcp_")) {
-    return callUpstreamTool(context.supabase, context.user, name, args, context.appOrigin);
+    return callUpstreamTool(context.supabase, context.user, name, args, context.appOrigin, context.token);
   }
   if (name === "drive-mcp-tools" || name === "drive_list_mcp_tools") {
     return listToolsForConnectedMcp(context, args);

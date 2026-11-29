@@ -45,6 +45,18 @@ function extractEndpointHost(endpointUrl) {
   }
 }
 
+function derivePortalFallback(endpointUrl) {
+  try {
+    const u = new URL(endpointUrl);
+    const host = u.hostname.toLowerCase();
+    const stripped = host.replace(/^(mcp|api)\./, "");
+    if (stripped !== host && stripped.includes(".")) return `https://${stripped}`;
+    return u.origin;
+  } catch {
+    return "";
+  }
+}
+
 function getAuthMethodLabel(endpointUrl) {
   const lower = String(endpointUrl || "").toLowerCase();
   if (!lower) return { label: "STDIO", cls: "", isNoAuth: false };
@@ -127,6 +139,14 @@ export function AddMcpButton({
         "";
       const connectionId = result?.connection?.id || "";
       const title = registryEntry?.server?.title || serverName;
+      const websiteUrl =
+        registryEntry?.server?.websiteUrl ||
+        result?.connection?.server?.website_url ||
+        "";
+      const repositoryUrl =
+        registryEntry?.server?.repository?.url ||
+        result?.connection?.server?.repository_url ||
+        "";
 
       if (remoteAvailable && endpointUrl && connectionId) {
         const authRes = await fetch("/api/mcp-auth/start", {
@@ -139,6 +159,8 @@ export function AddMcpButton({
             connectionId,
             endpointUrl,
             serverTitle: title,
+            websiteUrl,
+            repositoryUrl,
           }),
         });
         const authData = await authRes.json().catch(() => ({}));
@@ -154,10 +176,10 @@ export function AddMcpButton({
                 title,
                 endpointUrl,
                 note: authData.message || "",
-                tokenPortalUrl: authData.tokenPortalUrl || "",
-                tokenPortalLabel: authData.tokenPortalLabel || "Create Provider Token",
-                oauthAppPortalUrl: authData.oauthAppPortalUrl || "",
-                oauthAppPortalLabel: authData.oauthAppPortalLabel || "Create OAuth App",
+                tokenPortalUrl: authData.tokenPortalUrl || derivePortalFallback(endpointUrl),
+                tokenPortalLabel: authData.tokenPortalLabel || `Buat Token di ${title}`,
+                oauthAppPortalUrl: authData.oauthAppPortalUrl || derivePortalFallback(endpointUrl),
+                oauthAppPortalLabel: authData.oauthAppPortalLabel || `Buat OAuth App di ${title}`,
                 supportsOAuthApp: Boolean(authData.supportsOAuthApp),
                 callbackUrl:
                   authData.callbackUrl || `${window.location.origin}/api/mcp-auth/callback`,
@@ -412,6 +434,8 @@ export default function MyMcpPanel() {
       item.server?.server_name ||
       item.server_name ||
       "MCP Server";
+    const websiteUrl = item.server?.website_url || "";
+    const repositoryUrl = item.server?.repository_url || "";
 
     if (!endpointUrl) {
       setBanner({ type: "error", text: "This MCP has no remote HTTPS endpoint." });
@@ -433,6 +457,8 @@ export default function MyMcpPanel() {
           connectionId: item.id,
           endpointUrl,
           serverTitle: title,
+          websiteUrl,
+          repositoryUrl,
           forceAuth,
         }),
       });
@@ -450,15 +476,16 @@ export default function MyMcpPanel() {
         return;
       }
       if (data.mode === "bearer") {
+        const fallbackPortal = derivePortalFallback(endpointUrl);
         setBearerTarget({
           id: item.id,
           title,
           endpointUrl,
           note: data.message,
-          tokenPortalUrl: data.tokenPortalUrl || "",
-          tokenPortalLabel: data.tokenPortalLabel || "Create Provider Token",
-          oauthAppPortalUrl: data.oauthAppPortalUrl || "",
-          oauthAppPortalLabel: data.oauthAppPortalLabel || "Create OAuth App",
+          tokenPortalUrl: data.tokenPortalUrl || fallbackPortal,
+          tokenPortalLabel: data.tokenPortalLabel || `Buat Token di ${title}`,
+          oauthAppPortalUrl: data.oauthAppPortalUrl || fallbackPortal,
+          oauthAppPortalLabel: data.oauthAppPortalLabel || `Buat OAuth App di ${title}`,
           supportsOAuthApp: Boolean(data.supportsOAuthApp),
           callbackUrl: data.callbackUrl || `${window.location.origin}/api/mcp-auth/callback`,
         });
@@ -482,7 +509,7 @@ export default function MyMcpPanel() {
     try {
       const token = tokenRef.current || (await getAccessToken());
       const payload =
-        authModeTab === "oauth_app"
+        authModeTab === "oauth_app" && bearerTarget.supportsOAuthApp
           ? {
               connectionId: bearerTarget.id,
               endpointUrl: bearerTarget.endpointUrl,
@@ -620,6 +647,11 @@ export default function MyMcpPanel() {
     });
   }, [connections, filter, search]);
 
+  const activeTokenPortalUrl =
+    bearerTarget?.tokenPortalUrl || derivePortalFallback(bearerTarget?.endpointUrl || "");
+  const activeOAuthPortalUrl =
+    bearerTarget?.oauthAppPortalUrl || activeTokenPortalUrl;
+
   return (
     <section className="my-mcps-section" id="my-mcps">
       <div className="section-head">
@@ -725,32 +757,22 @@ export default function MyMcpPanel() {
               {bearerTarget.note}
             </p>
 
-            {authModeTab === "token" ? (
+            {authModeTab === "token" || !bearerTarget.supportsOAuthApp ? (
               <>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {bearerTarget.tokenPortalUrl && (
+                {activeTokenPortalUrl && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <a
-                      href={bearerTarget.tokenPortalUrl}
+                      href={activeTokenPortalUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="glass-chip-btn"
                       style={{ textDecoration: "none" }}
                     >
-                      <ExternalLink size={12} /> {bearerTarget.tokenPortalLabel}
+                      <ExternalLink size={12} />{" "}
+                      {bearerTarget.tokenPortalLabel || `Buat Token di ${bearerTarget.title}`}
                     </a>
-                  )}
-                  {bearerTarget.oauthAppPortalUrl && (
-                    <a
-                      href={bearerTarget.oauthAppPortalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="glass-chip-btn"
-                      style={{ textDecoration: "none" }}
-                    >
-                      <ExternalLink size={12} /> {bearerTarget.oauthAppPortalLabel}
-                    </a>
-                  )}
-                </div>
+                  </div>
+                )}
                 <label className="custom-field-label">
                   <span>API KEY / PERSONAL ACCESS TOKEN</span>
                   <input
@@ -764,15 +786,16 @@ export default function MyMcpPanel() {
               </>
             ) : (
               <>
-                {bearerTarget.oauthAppPortalUrl && (
+                {activeOAuthPortalUrl && (
                   <a
-                    href={bearerTarget.oauthAppPortalUrl}
+                    href={activeOAuthPortalUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="glass-chip-btn"
                     style={{ width: "fit-content", textDecoration: "none" }}
                   >
-                    <ExternalLink size={12} /> {bearerTarget.oauthAppPortalLabel}
+                    <ExternalLink size={12} />{" "}
+                    {bearerTarget.oauthAppPortalLabel || `Buat OAuth App di ${bearerTarget.title}`}
                   </a>
                 )}
                 <div className="custom-policy-pills">
@@ -813,7 +836,9 @@ export default function MyMcpPanel() {
                 className="custom-submit-btn"
                 disabled={authBusyId === bearerTarget.id}
               >
-                {authModeTab === "oauth_app" ? "Continue OAuth Login" : "Save Token"}
+                {authModeTab === "oauth_app" && bearerTarget.supportsOAuthApp
+                  ? "Continue OAuth Login"
+                  : "Save Token"}
               </button>
               <button
                 type="button"

@@ -5,8 +5,13 @@ import { NextResponse } from "next/server";
 export async function GET(request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const requestedNext = searchParams.get("next") || "/";
-  const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
+  const requestedNext = searchParams.get("next") || "/mcp?tab=my";
+  const next =
+    requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+      ? requestedNext === "/"
+        ? "/mcp?tab=my"
+        : requestedNext
+      : "/mcp?tab=my";
 
   if (code) {
     const cookieStore = await cookies();
@@ -15,14 +20,18 @@ export async function GET(request) {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       {
         cookies: {
-          getAll() { return cookieStore.getAll(); },
+          getAll() {
+            return cookieStore.getAll();
+          },
           setAll(cookiesToSet) {
             try {
-              cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+              cookiesToSet.forEach(({ name, value, options }) =>
+                cookieStore.set(name, value, options)
+              );
             } catch {}
           },
         },
-      },
+      }
     );
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {

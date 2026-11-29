@@ -134,7 +134,7 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
       await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/mcp")}`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/mcp?tab=my")}`,
         },
       });
     } catch (e) {
@@ -355,7 +355,7 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
               <small>Official Registry, Glama, npm, PulseMCP &amp; skills.sh</small>
             </div>
             <span className="version-pill">
-              <Layers size={10} /> {serverCount ? `${serverCount.toLocaleString()} MCPs` : "13,000+"}
+              <Layers size={10} /> {serverCount > 100 ? `${serverCount.toLocaleString()} MCPs` : "Live Index"}
             </span>
           </div>
         </div>
@@ -413,11 +413,18 @@ export default function WorkspaceTabs({
   add,
   skills,
   initialTab = "mcp",
+  initialSubTab = "discover",
   serverCount = 0,
   query = "",
 }) {
   const [active, setActive] = useState(() => resolveInitialTab(initialTab, query));
-  const [mcpView, setMcpView] = useState("discover");
+  const [mcpView, setMcpView] = useState(() =>
+    initialSubTab === "my" || initialSubTab === "custom" ? initialSubTab : "discover"
+  );
+  const [mountedTabs, setMountedTabs] = useState(() => new Set([resolveInitialTab(initialTab, query)]));
+  const [mountedSubTabs, setMountedSubTabs] = useState(
+    () => new Set([initialSubTab === "my" || initialSubTab === "custom" ? initialSubTab : "discover"])
+  );
   const [dragIndex, setDragIndex] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isAnimatingLens, setIsAnimatingLens] = useState(false);
@@ -434,12 +441,28 @@ export default function WorkspaceTabs({
     MCP_SUBTABS.findIndex((item) => item.id === mcpView)
   );
 
+  const selectSubTab = useCallback((nextSub) => {
+    setMcpView(nextSub);
+    setMountedSubTabs((prev) => {
+      if (prev.has(nextSub)) return prev;
+      const next = new Set(prev);
+      next.add(nextSub);
+      return next;
+    });
+  }, []);
+
   const selectTab = useCallback((nextTab, pushUrl = true) => {
+    setMountedTabs((prev) => {
+      if (prev.has(nextTab)) return prev;
+      const next = new Set(prev);
+      next.add(nextTab);
+      return next;
+    });
     setActive((prev) => {
       if (prev !== nextTab) {
         setIsAnimatingLens(true);
         if (glideTimerRef.current) window.clearTimeout(glideTimerRef.current);
-        glideTimerRef.current = window.setTimeout(() => setIsAnimatingLens(false), 260);
+        glideTimerRef.current = window.setTimeout(() => setIsAnimatingLens(false), 240);
       }
       return nextTab;
     });
@@ -458,22 +481,33 @@ export default function WorkspaceTabs({
   const handleAccountNavigate = useCallback(
     (tab, sub) => {
       selectTab(tab, true);
-      if (tab === "mcp" && sub) setMcpView(sub);
+      if (tab === "mcp" && sub) selectSubTab(sub);
     },
-    [selectTab]
+    [selectTab, selectSubTab]
   );
 
   useEffect(() => {
     const syncFromLocation = () => {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("mcp_auth")) {
-        setActive("mcp");
-        setMcpView("my");
+      if (params.get("mcp_auth") || params.get("tab") === "my") {
+        selectTab("mcp", false);
+        selectSubTab("my");
+        if (params.get("tab") === "my" && !params.get("mcp_auth")) {
+          params.delete("tab");
+          const clean = params.toString();
+          try {
+            window.history.replaceState(
+              { tab: "mcp" },
+              "",
+              clean ? `/mcp?${clean}` : "/mcp"
+            );
+          } catch {}
+        }
         return;
       }
       const mapped = pathToTab(window.location.pathname);
       if (mapped) {
-        setActive(mapped);
+        selectTab(mapped, false);
       }
       if (window.location.pathname === "/" && !window.location.search) {
         try {
@@ -487,7 +521,7 @@ export default function WorkspaceTabs({
 
     const onOpenAuth = () => {
       selectTab("mcp", true);
-      setMcpView("my");
+      selectSubTab("my");
     };
     window.addEventListener("drive:open-mcp-auth", onOpenAuth);
     return () => {
@@ -496,7 +530,7 @@ export default function WorkspaceTabs({
       window.removeEventListener("drive:open-mcp-auth", onOpenAuth);
       if (glideTimerRef.current) window.clearTimeout(glideTimerRef.current);
     };
-  }, [selectTab]);
+  }, [selectTab, selectSubTab]);
 
   function getPointerTabIndex(clientX) {
     const dock = dockRef.current;
@@ -514,7 +548,7 @@ export default function WorkspaceTabs({
     setDragIndex(idx);
     const target = NAV_ITEMS[idx];
     if (target && target.id !== active) {
-      setActive(target.id);
+      selectTab(target.id, false);
     }
   }
 
@@ -524,7 +558,7 @@ export default function WorkspaceTabs({
     setDragIndex(idx);
     const target = NAV_ITEMS[idx];
     if (target && target.id !== active) {
-      setActive(target.id);
+      selectTab(target.id, false);
     }
   }
 
@@ -567,7 +601,7 @@ export default function WorkspaceTabs({
           aria-label="DRIVE home"
           onClick={() => {
             selectTab("mcp", true);
-            setMcpView("discover");
+            selectSubTab("discover");
           }}
         >
           <span className="brand-mark">
@@ -582,10 +616,10 @@ export default function WorkspaceTabs({
             className="top-pill-btn"
             onClick={() => {
               if (active === "mcp") {
-                setMcpView(mcpView === "discover" ? "my" : "discover");
+                selectSubTab(mcpView === "discover" ? "my" : "discover");
               } else {
                 selectTab("mcp", true);
-                setMcpView("discover");
+                selectSubTab("discover");
               }
             }}
             title="Browse MCP Directory"
@@ -593,9 +627,7 @@ export default function WorkspaceTabs({
             <Compass size={13} />
             <span>
               {active === "mcp" && mcpView === "discover"
-                ? serverCount
-                  ? `${serverCount.toLocaleString()} MCPs`
-                  : "Directory"
+                ? "My MCPs"
                 : active === "skills"
                 ? "MCPs"
                 : "Directory"}
@@ -608,10 +640,10 @@ export default function WorkspaceTabs({
             onClick={() => {
               if (active === "account") {
                 selectTab("mcp", true);
-                setMcpView("discover");
+                selectSubTab("discover");
               } else {
                 selectTab("mcp", true);
-                setMcpView("custom");
+                selectSubTab("custom");
               }
             }}
             title="Add Custom MCP"
@@ -623,56 +655,68 @@ export default function WorkspaceTabs({
       </header>
 
       <section className="app-content" aria-live="polite">
-        <div className="app-panel" hidden={active !== "mcp"}>
-          <div className="drive-mcp-workspace">
-            <div className="drive-subtabs-wrap">
-              <div
-                className="drive-subtabs"
-                role="tablist"
-                aria-label="MCP sections"
-                style={{ "--sub-index": subIndex }}
-              >
-                <span className="drive-subtabs-pill" aria-hidden="true" />
-                {MCP_SUBTABS.map((tab) => {
-                  const isActive = mcpView === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      className={`drive-subtab-btn ${isActive ? "is-active" : ""}`}
-                      onClick={() => setMcpView(tab.id)}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
+        {mountedTabs.has("mcp") && (
+          <div className="app-panel" hidden={active !== "mcp"}>
+            <div className="drive-mcp-workspace">
+              <div className="drive-subtabs-wrap">
+                <div
+                  className="drive-subtabs"
+                  role="tablist"
+                  aria-label="MCP sections"
+                  style={{ "--sub-index": subIndex }}
+                >
+                  <span className="drive-subtabs-pill" aria-hidden="true" />
+                  {MCP_SUBTABS.map((tab) => {
+                    const isActive = mcpView === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        className={`drive-subtab-btn ${isActive ? "is-active" : ""}`}
+                        onClick={() => selectSubTab(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <div className="drive-subpanel" hidden={mcpView !== "discover"}>
-              {discover}
-            </div>
-            <div className="drive-subpanel" hidden={mcpView !== "my"}>
-              {connections}
-            </div>
-            <div className="drive-subpanel" hidden={mcpView !== "custom"}>
-              {add}
+              {mountedSubTabs.has("discover") && (
+                <div className="drive-subpanel" hidden={mcpView !== "discover"}>
+                  {discover}
+                </div>
+              )}
+              {mountedSubTabs.has("my") && (
+                <div className="drive-subpanel" hidden={mcpView !== "my"}>
+                  {connections}
+                </div>
+              )}
+              {mountedSubTabs.has("custom") && (
+                <div className="drive-subpanel" hidden={mcpView !== "custom"}>
+                  {add}
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        )}
 
-        <div className="app-panel" hidden={active !== "skills"}>
-          {skills}
-        </div>
+        {mountedTabs.has("skills") && (
+          <div className="app-panel" hidden={active !== "skills"}>
+            {skills}
+          </div>
+        )}
 
-        <div className="app-panel" hidden={active !== "account"}>
-          <AccountStatusPanel
-            onNavigate={handleAccountNavigate}
-            serverCount={serverCount}
-          />
-        </div>
+        {mountedTabs.has("account") && (
+          <div className="app-panel" hidden={active !== "account"}>
+            <AccountStatusPanel
+              onNavigate={handleAccountNavigate}
+              serverCount={serverCount}
+            />
+          </div>
+        )}
       </section>
 
       <div className="bottom-dock-stage">

@@ -152,13 +152,18 @@ export default function McpDirectoryGrid({
 }) {
   const { lang, setLang } = useDriveLang();
   const [servers, setServers] = useState(initialServers);
+  const [totalAvailable, setTotalAvailable] = useState(0);
+  const [catalogPage, setCatalogPage] = useState(1);
+  const [hasMoreRemote, setHasMoreRemote] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [showAllCats, setShowAllCats] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(24);
   const [connectedKeys, setConnectedKeys] = useState(() => new Set());
   const searchTimerRef = useRef(null);
+  const loadedCatsRef = useRef(new Set());
 
   const loadConnected = useCallback(async () => {
     try {
@@ -212,12 +217,41 @@ export default function McpDirectoryGrid({
     };
   }, [loadConnected]);
 
-  // Background-hydrate extra registry MCPs without blocking initial paint
+  // Background-hydrate page 1 of multi-registry catalog without blocking initial paint
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
     setCatalogLoading(true);
-    fetch("/api/catalog/mcp?limit=240", { signal: controller.signal })
+    fetch("/api/catalog/mcp?page=1&limit=250", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.servers)) return;
+        setServers((prev) => mergeServers(prev, data.servers));
+        if (Number(data.totalAvailable) > 0) {
+          setTotalAvailable(Number(data.totalAvailable));
+        }
+        setHasMoreRemote(Boolean(data.hasMore));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  // On-demand fetch when user picks a specific category chip
+  useEffect(() => {
+    if (!category || category === "remote" || loadedCatsRef.current.has(category)) return;
+    loadedCatsRef.current.add(category);
+    let cancelled = false;
+    const controller = new AbortController();
+    setCatalogLoading(true);
+    fetch(`/api/catalog/mcp?category=${encodeURIComponent(category)}&page=1&limit=200`, {
+      signal: controller.signal,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !Array.isArray(data?.servers)) return;
@@ -231,7 +265,7 @@ export default function McpDirectoryGrid({
       cancelled = true;
       controller.abort();
     };
-  }, []);
+  }, [category]);
 
   // Debounced live remote search when user types >= 2 chars
   useEffect(() => {
@@ -243,7 +277,7 @@ export default function McpDirectoryGrid({
     const controller = new AbortController();
     searchTimerRef.current = window.setTimeout(() => {
       setCatalogLoading(true);
-      fetch(`/api/catalog/mcp?q=${encodeURIComponent(q)}&limit=120`, {
+      fetch(`/api/catalog/mcp?q=${encodeURIComponent(q)}&page=1&limit=180`, {
         signal: controller.signal,
       })
         .then((res) => (res.ok ? res.json() : null))
@@ -315,6 +349,34 @@ export default function McpDirectoryGrid({
     [filteredServers, visibleLimit]
   );
 
+  async function handleLoadMore() {
+    const nextLimit = visibleLimit + 36;
+    setVisibleLimit(nextLimit);
+    if (nextLimit >= filteredServers.length - 24 && hasMoreRemote && !loadingMore) {
+      const nextPage = catalogPage + 1;
+      setLoadingMore(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(nextPage),
+          limit: "200",
+        });
+        if (query.trim().length >= 2) params.set("q", query.trim());
+        if (category && category !== "remote") params.set("category", category);
+        const res = await fetch(`/api/catalog/mcp?${params.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.servers) && data.servers.length) {
+            setServers((prev) => mergeServers(prev, data.servers));
+            setCatalogPage(nextPage);
+          }
+          setHasMoreRemote(Boolean(data?.hasMore));
+        }
+      } catch {} finally {
+        setLoadingMore(false);
+      }
+    }
+  }
+
   const displayedCategories = useMemo(() => {
     if (showAllCats) return MCP_CATEGORIES;
     const base = MCP_CATEGORIES.slice(0, COLLAPSED_CAT_COUNT);
@@ -326,6 +388,10 @@ export default function McpDirectoryGrid({
   }, [showAllCats, category]);
 
   const remainingCatCount = MCP_CATEGORIES.length - COLLAPSED_CAT_COUNT;
+  const headlineCount =
+    !query && !category && totalAvailable > filteredServers.length
+      ? `${totalAvailable.toLocaleString()}+`
+      : filteredServers.length.toLocaleString();
 
   return (
     <section className="catalog-section" id="directory">
@@ -344,7 +410,7 @@ export default function McpDirectoryGrid({
             setQuery(e.target.value);
             setVisibleLimit(24);
           }}
-          placeholder="Search MCPs (GitHub, Photoroom, Supabase, Remove BG...)"
+          placeholder="Search 10,000+ MCPs (GitHub, Photoroom, Supabase, Remove BG...)"
           aria-label="Search MCP servers"
         />
         {query ? (
@@ -399,8 +465,8 @@ export default function McpDirectoryGrid({
 
       <div className="directory-toolbar">
         <div className="directory-stats">
-          <strong>{filteredServers.length.toLocaleString()}</strong>{" "}
-          {query ? `results for "${query}"` : "MCPs available"}
+          <strong>{headlineCount}</strong>{" "}
+          {query ? `results for "${query}"` : "MCPs indexed"}
           <span className="registry-live">
             {catalogLoading ? <LoaderCircle size={11} className="spin" /> : <i />}
             {catalogLoading ? "Syncing..." : "Most Popular First"}
@@ -506,14 +572,23 @@ export default function McpDirectoryGrid({
             })}
           </div>
 
-          {visibleLimit < filteredServers.length && (
+          {(visibleLimit < filteredServers.length || hasMoreRemote) && (
             <div className="load-more-row" style={{ marginTop: 14 }}>
               <button
                 type="button"
                 className="load-more-button"
-                onClick={() => setVisibleLimit((prev) => prev + 36)}
+                onClick={handleLoadMore}
+                disabled={loadingMore}
               >
-                Load more ({(filteredServers.length - visibleLimit).toLocaleString()} remaining)
+                {loadingMore ? (
+                  <>
+                    <LoaderCircle size={13} className="spin" /> Loading more MCPs...
+                  </>
+                ) : visibleLimit < filteredServers.length ? (
+                  `Load more (${(filteredServers.length - visibleLimit).toLocaleString()} loaded, more available)`
+                ) : (
+                  "Load more MCPs from registries"
+                )}
               </button>
             </div>
           )}

@@ -6,6 +6,7 @@ export const maxDuration = 30;
 
 const REGISTRY = "https://registry.modelcontextprotocol.io";
 const NPM_SEARCH_API = "https://registry.npmjs.org/-/v1/search";
+const PULSEMCP_API = "https://api.pulsemcp.com/v0beta/servers";
 const DOCKER_HUB_API = "https://hub.docker.com/v2/search/repositories/";
 const CRATES_IO_API = "https://crates.io/api/v1/crates";
 
@@ -16,7 +17,7 @@ const CURATED_POPULAR_MCPS = [
     name: "com.github/mcp",
     title: "GitHub Official MCP",
     version: "official",
-    category: "backend",
+    category: "github",
     description: "Official GitHub remote MCP server for repositories, issues, pull requests, branches, commits, and code search.",
     repository: { url: "https://github.com/github/github-mcp-server" },
     remotes: [{ type: "streamable_http", url: "https://api.githubcopilot.com/mcp/", authentication: { required: true, type: "bearer" } }],
@@ -28,7 +29,7 @@ const CURATED_POPULAR_MCPS = [
     name: "com.github/mcp-all",
     title: "GitHub Official MCP (All Toolsets)",
     version: "official",
-    category: "backend",
+    category: "github",
     description: "Full GitHub remote MCP with all 19 toolsets including Actions, Code Security, Projects, Gists, and Orgs.",
     repository: { url: "https://github.com/github/github-mcp-server" },
     remotes: [{ type: "streamable_http", url: "https://api.githubcopilot.com/mcp/x/all", authentication: { required: true, type: "bearer" } }],
@@ -206,24 +207,47 @@ const CURATED_POPULAR_MCPS = [
   },
 ];
 
+const CATEGORY_SEARCH_MAP = {
+  media: ["mcp image video", "mcp audio ffmpeg", "mcp remove background"],
+  design: ["mcp figma canva", "mcp design svg 3d"],
+  ai: ["mcp ai llm agent", "mcp memory rag vector"],
+  coding: ["mcp-server", "mcp devtools code"],
+  github: ["mcp github git", "mcp gitlab"],
+  database: ["mcp postgres supabase", "mcp sql mongodb redis"],
+  cloud: ["mcp aws cloudflare", "mcp docker kubernetes vercel"],
+  search: ["mcp search docs", "mcp firecrawl exa tavily"],
+  browser: ["mcp playwright puppeteer", "mcp browser scrape"],
+  ecommerce: ["mcp shopify ecommerce", "mcp stripe square"],
+  productivity: ["mcp notion linear", "mcp jira calendar pdf"],
+  messaging: ["mcp slack discord", "mcp telegram email gmail"],
+  finance: ["mcp stripe finance", "mcp payment stock"],
+  web3: ["mcp crypto solana", "mcp ethereum blockchain web3"],
+  crm: ["mcp hubspot salesforce", "mcp crm marketing"],
+  maps: ["mcp maps weather", "mcp travel flight geo"],
+  automation: ["mcp n8n zapier", "mcp workflow automation"],
+  security: ["mcp security auth", "mcp snyk vault audit"],
+  data: ["mcp analytics grafana", "mcp datadog excel pandas"],
+};
+
 const MCP_CATEGORY_RULES = [
-  { id: "search", rx: /\b(exa|tavily|firecrawl|perplexity|brave|serper|searx|search|scrape|scraping|crawl|fetch)\b/i },
+  { id: "search", rx: /\b(exa|tavily|firecrawl|perplexity|brave|serper|searx|search|scrape|scraping|crawl|fetch|context7|deepwiki|docs|wiki)\b/i },
   { id: "cloud", rx: /\b(cloudflare|aws|gcp|azure|vercel|netlify|terraform|pulumi|kubernetes|k8s|helm|docker|ansible|infra|sentry)\b/i },
   { id: "database", rx: /\b(supabase|postgres|postgresql|mysql|sqlite|neon|prisma|drizzle|mongo|mongodb|redis|clickhouse|duckdb|neo4j|qdrant|pinecone|turso|convex|sql|database)\b/i },
-  { id: "finance", rx: /\b(stripe|paypal|invoice|billing|payment|fintech|accounting|quickbooks|xero|plaid|tax)\b/i },
-  { id: "web3", rx: /\b(crypto|defi|solana|ethereum|wallet|blockchain|web3)\b/i },
-  { id: "ecommerce", rx: /\b(shopify|woocommerce|magento|ecommerce|storefront|checkout|catalog|inventory|order)\b/i },
-  { id: "messaging", rx: /\b(slack|discord|telegram|whatsapp|email|gmail|outlook|resend|twilio|sendgrid|intercom|zendesk|notification|chat)\b/i },
-  { id: "design", rx: /\b(figma|figcraft|vectorcraft|photocraft|texturecraft|materialcraft|canva|recraft|miro|excalidraw|mermaid|diagram|design|ui|ux|sketch|blender|3d|svg|canvas)\b/i },
-  { id: "media", rx: /\b(remotion|effectcraft|soundcraft|photoroom|cloudinary|photosweat|backgone|unmerge|fal\.ai|comfy|invideo|heygen|tellers|elevenlabs|remove.?bg|upscale|colorize|video|audio|youtube|spotify|ffmpeg|whisper|tts|voice|image|midjourney|comfyui|music)\b/i },
+  { id: "finance", rx: /\b(stripe|paypal|invoice|billing|payment|fintech|accounting|quickbooks|xero|plaid|tax|stock|trading)\b/i },
+  { id: "web3", rx: /\b(crypto|defi|solana|ethereum|wallet|blockchain|web3|bitcoin|polygon)\b/i },
+  { id: "ecommerce", rx: /\b(shopify|woocommerce|magento|ecommerce|storefront|checkout|catalog|inventory|order|square)\b/i },
+  { id: "messaging", rx: /\b(slack|discord|telegram|whatsapp|email|gmail|outlook|resend|twilio|sendgrid|intercom|zendesk|notification|chat|twitter|reddit)\b/i },
+  { id: "design", rx: /\b(figma|figcraft|vectorcraft|photocraft|texturecraft|materialcraft|canva|recraft|miro|excalidraw|mermaid|diagram|design|ui|ux|sketch|blender|3d|svg|canvas|webflow)\b/i },
+  { id: "media", rx: /\b(remotion|effectcraft|soundcraft|photoroom|cloudinary|photosweat|backgone|unmerge|fal\.ai|comfy|invideo|heygen|tellers|elevenlabs|remove.?bg|upscale|colorize|video|audio|youtube|spotify|ffmpeg|whisper|tts|voice|image|photo|midjourney|comfyui|music)\b/i },
   { id: "security", rx: /\b(security|audit|owasp|pentest|vuln|cve|snyk|trivy|semgrep|vault|keycloak|clerk|auth0|oauth|secret)\b/i },
-  { id: "browser", rx: /\b(playwright|puppeteer|cypress|selenium|browser|headless)\b/i },
-  { id: "productivity", rx: /\b(notion|linear|jira|confluence|atlassian|asana|trello|calendar|obsidian|airtable|todoist|clickup|craft\.do)\b/i },
-  { id: "crm", rx: /\b(hubspot|salesforce|crm)\b/i },
-  { id: "automation", rx: /\b(n8n|zapier|make\.com|apify|workflow|automation|cron|webhook|scheduler)\b/i },
-  { id: "data", rx: /\b(analytics|bigquery|snowflake|dbt|pandas|jupyter|airflow|kafka|tableau|chart|grafana|prometheus|datadog|posthog)\b/i },
+  { id: "browser", rx: /\b(playwright|puppeteer|cypress|selenium|browser|headless|chrome)\b/i },
+  { id: "productivity", rx: /\b(notion|linear|jira|confluence|atlassian|asana|trello|calendar|obsidian|airtable|todoist|clickup|craft\.do|pdf|docx)\b/i },
+  { id: "crm", rx: /\b(hubspot|salesforce|crm|marketing|seo)\b/i },
+  { id: "maps", rx: /\b(maps|geo|weather|flight|travel|hotel|gps|location)\b/i },
+  { id: "automation", rx: /\b(n8n|zapier|make\.com|apify|workflow|automation|cron|webhook|scheduler|iot)\b/i },
+  { id: "data", rx: /\b(analytics|bigquery|snowflake|dbt|pandas|jupyter|airflow|kafka|tableau|chart|grafana|prometheus|datadog|posthog|excel|csv)\b/i },
   { id: "github", rx: /\b(github|gitlab|bitbucket|git\b)\b/i },
-  { id: "ai", rx: /\b(ai|llm|agent|openai|anthropic|claude|gemini|langchain|ollama|memory|prompt|rag)\b/i },
+  { id: "ai", rx: /\b(ai|llm|agent|openai|anthropic|claude|gemini|langchain|ollama|memory|prompt|rag|huggingface)\b/i },
 ];
 
 function classifyMcpCategory(text) {
@@ -234,21 +258,20 @@ function classifyMcpCategory(text) {
   return "coding";
 }
 
-const FAST_NPM_QUERIES = [
+const GENERAL_NPM_QUERIES = [
   "mcp-server",
   "@modelcontextprotocol",
-  "mcp image video audio",
-  "mcp database postgres",
-  "mcp browser playwright",
-  "mcp github cloud",
+  "modelcontextprotocol",
+  "fastmcp",
 ];
 
-async function fetchOfficialRegistry(q) {
+async function fetchOfficialRegistry(q, page = 1) {
   const all = [];
+  if (page > 1 && !q) return all;
   const maxPages = q ? 2 : 3;
-  const deadline = Date.now() + 3200;
+  const deadline = Date.now() + 3000;
   let cursor = "";
-  for (let page = 0; page < maxPages && Date.now() < deadline; page++) {
+  for (let p = 0; p < maxPages && Date.now() < deadline; p++) {
     const params = new URLSearchParams({ limit: "100", version: "latest" });
     if (q) params.set("search", q);
     if (cursor) params.set("cursor", cursor);
@@ -256,7 +279,7 @@ async function fetchOfficialRegistry(q) {
       const response = await fetch(`${REGISTRY}/v0.1/servers?${params}`, {
         headers: { accept: "application/json" },
         next: { revalidate: q ? 900 : 3600 },
-        signal: AbortSignal.timeout(2800),
+        signal: AbortSignal.timeout(2600),
       });
       if (!response.ok) break;
       const payload = await response.json();
@@ -272,86 +295,139 @@ async function fetchOfficialRegistry(q) {
   return all;
 }
 
-async function fetchNpmMcps(q) {
-  const queries = q ? [`${q} mcp`, q] : FAST_NPM_QUERIES;
+async function fetchPulseMcps(q, page = 1) {
+  const offset = (page - 1) * 100;
+  const url = new URL(PULSEMCP_API);
+  url.searchParams.set("count_per_page", "100");
+  url.searchParams.set("offset", String(offset));
+  if (q) url.searchParams.set("query", q);
+  try {
+    const res = await fetch(url, {
+      headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.3" },
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return { rows: [], total: 0 };
+    const payload = await res.json();
+    return {
+      rows: Array.isArray(payload?.servers) ? payload.servers : [],
+      total: Number(payload?.total_count || 0),
+    };
+  } catch {
+    return { rows: [], total: 0 };
+  }
+}
+
+async function fetchNpmMcps(q, category, page = 1) {
+  const queries = q
+    ? [`${q} mcp`, q]
+    : category && CATEGORY_SEARCH_MAP[category]
+    ? CATEGORY_SEARCH_MAP[category]
+    : GENERAL_NPM_QUERIES;
+  const from = (page - 1) * 60;
+  let maxTotal = 0;
+
   const settled = await Promise.allSettled(
     queries.map(async (text) => {
       const url = new URL(NPM_SEARCH_API);
       url.searchParams.set("text", text);
-      url.searchParams.set("size", q ? "50" : "40");
+      url.searchParams.set("size", "60");
+      url.searchParams.set("from", String(from));
       const res = await fetch(url, {
-        headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.2" },
+        headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.3" },
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(2800),
       });
       if (!res.ok) return [];
       const payload = await res.json();
+      if (Number(payload?.total || 0) > maxTotal) maxTotal = Number(payload.total);
       return Array.isArray(payload?.objects) ? payload.objects : [];
     })
   );
-  return settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  return {
+    rows: settled.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    total: maxTotal,
+  };
 }
 
-async function fetchDockerMcps(q) {
-  const queries = q ? [`mcp ${q}`] : ["mcp-server", "modelcontextprotocol"];
-  const settled = await Promise.allSettled(
-    queries.map(async (term) => {
-      const url = new URL(DOCKER_HUB_API);
-      url.searchParams.set("query", term);
-      url.searchParams.set("page_size", "40");
-      const res = await fetch(url, {
-        headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.2" },
-        next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(2500),
-      });
-      if (!res.ok) return [];
-      const payload = await res.json();
-      return Array.isArray(payload?.results) ? payload.results : [];
-    })
-  );
-  return settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+async function fetchDockerMcps(q, category, page = 1) {
+  const term = q
+    ? `mcp ${q}`
+    : category && CATEGORY_SEARCH_MAP[category]
+    ? CATEGORY_SEARCH_MAP[category][0]
+    : "mcp-server";
+  try {
+    const url = new URL(DOCKER_HUB_API);
+    url.searchParams.set("query", term);
+    url.searchParams.set("page_size", "40");
+    url.searchParams.set("page", String(page));
+    const res = await fetch(url, {
+      headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.3" },
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return { rows: [], total: 0 };
+    const payload = await res.json();
+    return {
+      rows: Array.isArray(payload?.results) ? payload.results : [],
+      total: Number(payload?.count || 0),
+    };
+  } catch {
+    return { rows: [], total: 0 };
+  }
 }
 
-async function fetchCratesMcps(q) {
+async function fetchCratesMcps(q, page = 1) {
   const term = q ? `mcp ${q}` : "mcp-server";
   try {
     const url = new URL(CRATES_IO_API);
     url.searchParams.set("q", term);
     url.searchParams.set("per_page", "30");
+    url.searchParams.set("page", String(page));
     url.searchParams.set("sort", "downloads");
     const res = await fetch(url, {
-      headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.2 (https://drive-mcp-five.vercel.app)" },
+      headers: { accept: "application/json", "user-agent": "DRIVE-MCP-Catalog/5.3 (https://drive-mcp-five.vercel.app)" },
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(2500),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return { rows: [], total: 0 };
     const payload = await res.json();
-    return Array.isArray(payload?.crates) ? payload.crates : [];
+    return {
+      rows: Array.isArray(payload?.crates) ? payload.crates : [],
+      total: Number(payload?.meta?.total || 0),
+    };
   } catch {
-    return [];
+    return { rows: [], total: 0 };
   }
 }
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim().slice(0, 100).toLowerCase();
-  const requestedLimit = Number(searchParams.get("limit") || 300);
+  const category = (searchParams.get("category") || "").trim().toLowerCase();
+  const requestedPage = Number(searchParams.get("page") || 1);
+  const page = Number.isFinite(requestedPage) ? Math.min(50, Math.max(1, Math.floor(requestedPage))) : 1;
+  const requestedLimit = Number(searchParams.get("limit") || 200);
   const limit = Number.isFinite(requestedLimit)
-    ? Math.min(1000, Math.max(20, Math.floor(requestedLimit)))
-    : 300;
+    ? Math.min(500, Math.max(20, Math.floor(requestedLimit)))
+    : 200;
+
+  const effectiveQuery = q || (category && category !== "remote" ? category : "");
 
   try {
-    const [regRes, npmRes, dockerRes, cratesRes] = await Promise.allSettled([
-      fetchOfficialRegistry(q),
-      fetchNpmMcps(q),
-      fetchDockerMcps(q),
-      fetchCratesMcps(q),
+    const [regRes, pulseRes, npmRes, dockerRes, cratesRes] = await Promise.allSettled([
+      fetchOfficialRegistry(effectiveQuery, page),
+      fetchPulseMcps(effectiveQuery, page),
+      fetchNpmMcps(q, category, page),
+      fetchDockerMcps(q, category, page),
+      fetchCratesMcps(effectiveQuery, page),
     ]);
 
     const regRows = regRes.status === "fulfilled" ? regRes.value : [];
-    const npmRows = npmRes.status === "fulfilled" ? npmRes.value : [];
-    const dockerRows = dockerRes.status === "fulfilled" ? dockerRes.value : [];
-    const cratesRows = cratesRes.status === "fulfilled" ? cratesRes.value : [];
+    const pulseData = pulseRes.status === "fulfilled" ? pulseRes.value : { rows: [], total: 0 };
+    const npmData = npmRes.status === "fulfilled" ? npmRes.value : { rows: [], total: 0 };
+    const dockerData = dockerRes.status === "fulfilled" ? dockerRes.value : { rows: [], total: 0 };
+    const cratesData = cratesRes.status === "fulfilled" ? cratesRes.value : { rows: [], total: 0 };
 
     const unique = new Map();
 
@@ -368,7 +444,7 @@ export async function GET(request) {
       }
       const title = String(server.title || name).trim();
       const desc = String(server.description || "").trim();
-      const category = entry.category || classifyMcpCategory(`${name} ${title} ${desc}`);
+      const cat = entry.category || classifyMcpCategory(`${name} ${title} ${desc}`);
       unique.set(key, {
         ...entry,
         server: {
@@ -376,22 +452,24 @@ export async function GET(request) {
           name,
           title,
           description: desc,
-          category,
+          category: cat,
         },
         name,
         title,
         description: desc,
-        category,
+        category: cat,
         stars: Number(entry.stars || 0),
         verified: Boolean(entry.verified),
         sourceLabel: entry.sourceLabel || "Registry",
       });
     }
 
-    for (const curated of CURATED_POPULAR_MCPS) {
-      const hay = `${curated.name} ${curated.title} ${curated.description} ${curated.category}`.toLowerCase();
-      if (!q || hay.includes(q)) {
-        upsert({ server: curated, ...curated });
+    if (page === 1) {
+      for (const curated of CURATED_POPULAR_MCPS) {
+        const hay = `${curated.name} ${curated.title} ${curated.description} ${curated.category}`.toLowerCase();
+        if ((!q || hay.includes(q)) && (!category || category === "remote" || curated.category === category)) {
+          upsert({ server: curated, ...curated });
+        }
       }
     }
 
@@ -406,7 +484,26 @@ export async function GET(request) {
       });
     }
 
-    for (const obj of npmRows) {
+    for (const s of pulseData.rows) {
+      if (!s?.name || JUNK_MCP_RX.test(s.name)) continue;
+      const targetUrl = s.url || s.source_code_url || "";
+      upsert({
+        server: {
+          name: `pulsemcp/${s.name.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}`,
+          title: s.name,
+          version: "pulsemcp",
+          description: s.short_description || s.description || "Indexed from PulseMCP Directory.",
+          repository: targetUrl ? { url: targetUrl } : undefined,
+          remotes: Array.isArray(s.remotes) ? s.remotes : [],
+          packages: [],
+        },
+        stars: Number(s.github_stars || s.estimated_downloads || 0),
+        verified: Number(s.github_stars || 0) >= 200,
+        sourceLabel: "PulseMCP",
+      });
+    }
+
+    for (const obj of npmData.rows) {
       const pkg = obj?.package;
       if (!pkg?.name || JUNK_MCP_RX.test(pkg.name)) continue;
       const popScore = Math.round(Number(obj?.score?.detail?.popularity || 0) * 2000);
@@ -427,7 +524,7 @@ export async function GET(request) {
       });
     }
 
-    for (const repo of dockerRows) {
+    for (const repo of dockerData.rows) {
       const name = String(repo?.repo_name || "").trim();
       if (!name) continue;
       const pulls = Number(repo.pull_count || 0);
@@ -449,7 +546,7 @@ export async function GET(request) {
       });
     }
 
-    for (const c of cratesRows) {
+    for (const c of cratesData.rows) {
       const name = String(c?.name || "").trim();
       if (!name || JUNK_MCP_RX.test(name)) continue;
       const downloads = Number(c.downloads || 0);
@@ -474,12 +571,21 @@ export async function GET(request) {
       .sort((a, b) => (b.stars || 0) - (a.stars || 0))
       .slice(0, limit);
 
+    const upstreamSum =
+      pulseData.total + npmData.total + dockerData.total + cratesData.total + regRows.length;
+    const totalAvailable = Math.max(sorted.length, upstreamSum);
+    const hasMore = page < 50 && (npmData.rows.length > 0 || pulseData.rows.length > 0 || dockerData.rows.length > 0);
+
     return NextResponse.json(
       {
         servers: sorted,
         count: sorted.length,
-        source: "Official MCP Registry + npm + Docker Hub + Crates.io + Curated Official",
+        totalAvailable,
+        page,
+        hasMore,
+        source: "Official MCP Registry + PulseMCP + npm + Docker Hub + Crates.io",
         query: q || null,
+        category: category || null,
       },
       {
         headers: {
@@ -494,6 +600,9 @@ export async function GET(request) {
       {
         servers: CURATED_POPULAR_MCPS.map((c) => ({ server: c, ...c })),
         count: CURATED_POPULAR_MCPS.length,
+        totalAvailable: CURATED_POPULAR_MCPS.length,
+        page,
+        hasMore: false,
         error: "Could not load the full MCP catalog",
         detail: String(error?.message || "").slice(0, 240),
       },

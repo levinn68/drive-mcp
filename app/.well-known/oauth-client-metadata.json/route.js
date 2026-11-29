@@ -25,12 +25,13 @@ export async function GET(request) {
     client_id: clientId,
     client_name: "DRIVE MCP",
     client_uri: origin,
+    logo_uri: `${origin}/drive-logo.png`,
     redirect_uris: [callbackUri],
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: "none",
     token_endpoint_auth_methods_supported: ["none"],
-    scope: "openid profile email",
+    scope: "openid profile email offline_access",
   };
 
   return NextResponse.json(metadata, {

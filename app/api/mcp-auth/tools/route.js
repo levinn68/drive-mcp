@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { getUserMcpToken, isSafeHttpsUrl, saveUserMcpToken } from "../../../../lib/mcp-token-store";
+import {
+  getValidUserMcpToken,
+  isSafeHttpsUrl,
+  saveUserMcpToken,
+} from "../../../../lib/mcp-token-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,12 +74,11 @@ export async function POST(request) {
   }
 
   const cookieToken = request.cookies.get(`drive_mcp_tok_${connectionId.slice(0, 12)}`)?.value || "";
-  const storedToken = getUserMcpToken(user, connectionId, endpointUrl);
+  const storedToken = await getValidUserMcpToken(supabase, user, connectionId, endpointUrl, token);
   const validCookieToken = cookieToken && cookieToken !== "__public__" ? cookieToken : "";
-  const upstreamToken = validCookieToken || storedToken || "";
+  const upstreamToken = storedToken || validCookieToken || "";
 
-  // Auto-backfill existing browser cookie token into Supabase user_metadata so AI gateway clients
-  // (Gemini, Grok, Claude) immediately get the token without asking the user to re-paste PAT.
+  // Auto-backfill existing browser cookie token into Supabase user_metadata
   if (validCookieToken && !storedToken) {
     await saveUserMcpToken(supabase, user, connectionId, validCookieToken, {
       userToken: token,

@@ -8,8 +8,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function resolvePendingState(state, cookieRaw) {
-  // 1. Primary: self-contained AES-256-GCM encrypted OAuth state parameter
-  //    (survives mobile browser/Custom Tab switches & avoids 4KB cookie limits)
   const fromState = decryptPendingOAuthState(state);
   if (fromState) {
     return {
@@ -26,7 +24,6 @@ function resolvePendingState(state, cookieRaw) {
     };
   }
 
-  // 2. Fallback: encrypted or legacy base64url cookie
   if (!cookieRaw) return null;
   const fromCookieEnc = decryptPendingOAuthState(cookieRaw);
   if (fromCookieEnc) {
@@ -65,16 +62,16 @@ export async function GET(request) {
   if (oauthError) {
     const reason = oauthErrorDesc ? `${oauthError}: ${oauthErrorDesc}` : oauthError;
     return NextResponse.redirect(
-      `${origin}/mcp?mcp_auth=error&reason=${encodeURIComponent(reason.slice(0, 160))}`
+      `${origin}/mcp?tab=my&mcp_auth=error&reason=${encodeURIComponent(reason.slice(0, 160))}`
     );
   }
   if (!code || !state) {
-    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=missing_oauth_state`);
+    return NextResponse.redirect(`${origin}/mcp?tab=my&mcp_auth=error&reason=missing_oauth_state`);
   }
 
   const pending = resolvePendingState(state, cookieRaw);
   if (!pending || !pending.tokenEndpoint || !pending.clientId) {
-    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=invalid_or_expired_state`);
+    return NextResponse.redirect(`${origin}/mcp?tab=my&mcp_auth=error&reason=invalid_or_expired_state`);
   }
 
   try {
@@ -106,7 +103,7 @@ export async function GET(request) {
     if (!tokenRes.ok || !tokenData.access_token) {
       const reason = tokenData.error_description || tokenData.error || "token_exchange_failed";
       return NextResponse.redirect(
-        `${origin}/mcp?mcp_auth=error&reason=${encodeURIComponent(String(reason).slice(0, 160))}`
+        `${origin}/mcp?tab=my&mcp_auth=error&reason=${encodeURIComponent(String(reason).slice(0, 160))}`
       );
     }
 
@@ -123,7 +120,7 @@ export async function GET(request) {
       clientSecret: pending.clientSecret || "",
     });
 
-    const dest = `${origin}/mcp?mcp_auth=connected&server=${encodeURIComponent(
+    const dest = `${origin}/mcp?tab=my&mcp_auth=connected&server=${encodeURIComponent(
       pending.serverTitle || "MCP"
     )}`;
     const response = NextResponse.redirect(dest);
@@ -143,6 +140,6 @@ export async function GET(request) {
     }
     return response;
   } catch {
-    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=exchange_exception`);
+    return NextResponse.redirect(`${origin}/mcp?tab=my&mcp_auth=error&reason=exchange_exception`);
   }
 }

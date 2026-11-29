@@ -49,7 +49,7 @@ function derivePortalFallback(endpointUrl) {
   try {
     const u = new URL(endpointUrl);
     const host = u.hostname.toLowerCase();
-    const stripped = host.replace(/^(mcp|api)\./, "");
+    const stripped = host.replace(/^(mcp|api|agents|oauth|auth)\./, "");
     if (stripped !== host && stripped.includes(".")) return `https://${stripped}`;
     return u.origin;
   } catch {
@@ -239,6 +239,7 @@ export default function MyMcpPanel() {
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [authBusyId, setAuthBusyId] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState("");
   const [bearerTarget, setBearerTarget] = useState(null);
   const [authModeTab, setAuthModeTab] = useState("token");
   const [bearerValue, setBearerValue] = useState("");
@@ -595,6 +596,7 @@ export default function MyMcpPanel() {
   }
 
   async function removeConnection(item) {
+    setConfirmRemoveId("");
     const snapshot = connections;
     setConnections((prev) => prev.filter((row) => row.id !== item.id));
     try {
@@ -886,6 +888,7 @@ export default function MyMcpPanel() {
             const isCustom = item.source === "custom" || Boolean(item.custom_server_id);
             const enabled = Boolean(item.enabled);
             const isAuthorizing = authBusyId === item.id;
+            const isConfirmingRemove = confirmRemoveId === item.id;
             const isToolsOpen = openToolsId === item.id;
             const toolState = toolsById[item.id];
             const authInfo = getAuthMethodLabel(endpoint);
@@ -961,13 +964,32 @@ export default function MyMcpPanel() {
                           {copiedId === item.id ? "Copied" : "Copy URL"}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="glass-chip-btn is-danger"
-                        onClick={() => removeConnection(item)}
-                      >
-                        <Trash2 size={11} /> Remove
-                      </button>
+                      {isConfirmingRemove ? (
+                        <>
+                          <button
+                            type="button"
+                            className="glass-chip-btn is-danger"
+                            onClick={() => removeConnection(item)}
+                          >
+                            <Trash2 size={11} /> Yakin hapus?
+                          </button>
+                          <button
+                            type="button"
+                            className="glass-chip-btn"
+                            onClick={() => setConfirmRemoveId("")}
+                          >
+                            Batal
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="glass-chip-btn is-danger"
+                          onClick={() => setConfirmRemoveId(item.id)}
+                        >
+                          <Trash2 size={11} /> Remove
+                        </button>
+                      )}
                     </div>
                   </div>
                   <button

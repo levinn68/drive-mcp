@@ -89,6 +89,7 @@ export default function SkillLibrary() {
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingMy, setLoadingMy] = useState(false);
   const [installingId, setInstallingId] = useState("");
+  const [confirmRemoveId, setConfirmRemoveId] = useState("");
   const [toast, setToast] = useState({ type: "", message: "" });
 
   const [inspectTarget, setInspectTarget] = useState(null);
@@ -443,6 +444,7 @@ export default function SkillLibrary() {
   }
 
   async function removeSkill(skill) {
+    setConfirmRemoveId("");
     const supabase = getSupabase();
     if (!supabase) return;
     const snapshot = mySkills;
@@ -845,6 +847,7 @@ export default function SkillLibrary() {
           <div className="integration-grid">
             {mySkills.map((skill) => {
               const enabled = skill.status === "enabled";
+              const isConfirmingRemove = confirmRemoveId === skill.id;
               return (
                 <article key={skill.id} className="integration-card server-card">
                   <div className="card-top">
@@ -879,14 +882,33 @@ export default function SkillLibrary() {
                       >
                         <Power size={11} /> {enabled ? "Turn Off" : "Turn On"}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSkill(skill)}
-                        className="glass-chip-btn is-danger"
-                        aria-label={`Remove ${skill.name}`}
-                      >
-                        <Trash2 size={11} />
-                      </button>
+                      {isConfirmingRemove ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => removeSkill(skill)}
+                            className="glass-chip-btn is-danger"
+                          >
+                            <Trash2 size={11} /> Yakin hapus?
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveId("")}
+                            className="glass-chip-btn"
+                          >
+                            Batal
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveId(skill.id)}
+                          className="glass-chip-btn is-danger"
+                          aria-label={`Remove ${skill.name}`}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>

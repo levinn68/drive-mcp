@@ -37,6 +37,14 @@ async function getAccessToken() {
   return session?.access_token || null;
 }
 
+function extractEndpointHost(endpointUrl) {
+  try {
+    return endpointUrl ? new URL(endpointUrl).hostname.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+
 function getAuthMethodLabel(endpointUrl) {
   const lower = String(endpointUrl || "").toLowerCase();
   if (!lower) return { label: "STDIO", cls: "", isNoAuth: false };
@@ -202,6 +210,7 @@ export function AddMcpButton({
 export default function MyMcpPanel() {
   const [connections, setConnections] = useState([]);
   const [authorizedPrefixes, setAuthorizedPrefixes] = useState(() => new Set());
+  const [authorizedHosts, setAuthorizedHosts] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(true);
   const [filter, setFilter] = useState("all");
@@ -230,6 +239,7 @@ export default function MyMcpPanel() {
         setSignedIn(false);
         setConnections([]);
         setAuthorizedPrefixes(new Set());
+        setAuthorizedHosts(new Set());
         return;
       }
       setSignedIn(true);
@@ -238,7 +248,10 @@ export default function MyMcpPanel() {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         }),
-        fetch("/api/mcp-auth/status", { cache: "no-store" }),
+        fetch("/api/mcp-auth/status", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        }),
       ]);
       const data = await connRes.json();
       if (!connRes.ok) {
@@ -249,6 +262,9 @@ export default function MyMcpPanel() {
         const st = await authStatusRes.json();
         setAuthorizedPrefixes(
           new Set(Array.isArray(st.authorizedPrefixes) ? st.authorizedPrefixes : [])
+        );
+        setAuthorizedHosts(
+          new Set(Array.isArray(st.authorizedHosts) ? st.authorizedHosts : [])
         );
       }
     } catch (err) {
@@ -350,7 +366,7 @@ export default function MyMcpPanel() {
       });
       const data = await res.json();
       const loadedTools = Array.isArray(data.tools) ? data.tools : [];
-      if (loadedTools.length > 0 && !data.requiresAuth) {
+      if (data.authorized === true) {
         setAuthorizedPrefixes((prev) => {
           const next = new Set(prev);
           next.add(String(item.id).slice(0, 12));
@@ -384,7 +400,7 @@ export default function MyMcpPanel() {
     }
   }
 
-  async function authorizeUpstream(item) {
+  async function authorizeUpstream(item, forceAuth = true) {
     const endpointUrl =
       item.server?.endpoint_url ||
       item.server?.remote_url ||
@@ -417,6 +433,7 @@ export default function MyMcpPanel() {
           connectionId: item.id,
           endpointUrl,
           serverTitle: title,
+          forceAuth,
         }),
       });
       const data = await res.json();
@@ -428,11 +445,6 @@ export default function MyMcpPanel() {
       }
       if (data.mode === "none") {
         setBanner({ type: "success", text: data.message || `${title} active without login.` });
-        setAuthorizedPrefixes((prev) => {
-          const next = new Set(prev);
-          next.add(String(item.id).slice(0, 12));
-          return next;
-        });
         await load();
         loadToolsForConnection(item, true);
         return;
@@ -477,6 +489,7 @@ export default function MyMcpPanel() {
               serverTitle: bearerTarget.title,
               oauthClientId: oauthClientId.trim(),
               oauthClientSecret: oauthClientSecret.trim(),
+              forceAuth: true,
             }
           : {
               connectionId: bearerTarget.id,
@@ -851,10 +864,11 @@ export default function MyMcpPanel() {
             const isToolsOpen = openToolsId === item.id;
             const toolState = toolsById[item.id];
             const authInfo = getAuthMethodLabel(endpoint);
-            const isAuthorized =
-              authInfo.isNoAuth ||
+            const endpointHost = extractEndpointHost(endpoint);
+            const hasSavedAuth =
               authorizedPrefixes.has(String(item.id).slice(0, 12)) ||
-              (toolState?.loaded && !toolState?.requiresAuth && toolState?.total > 0);
+              (endpointHost && authorizedHosts.has(endpointHost));
+            const isAuthorized = authInfo.isNoAuth || hasSavedAuth;
             const toolFilter = (toolSearchById[item.id] || "").trim().toLowerCase();
             const filteredTools = (toolState?.tools || []).filter((tool) => {
               if (!toolFilter) return true;
@@ -893,11 +907,11 @@ export default function MyMcpPanel() {
                           {isToolsOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                         </button>
                       )}
-                      {endpoint && !isAuthorized && (
+                      {endpoint && !authInfo.isNoAuth && (
                         <button
                           type="button"
                           className="glass-chip-btn"
-                          onClick={() => authorizeUpstream(item)}
+                          onClick={() => authorizeUpstream(item, true)}
                           disabled={isAuthorizing}
                         >
                           {isAuthorizing ? (
@@ -905,7 +919,11 @@ export default function MyMcpPanel() {
                           ) : (
                             <ArrowUpRight size={11} />
                           )}
-                          {isAuthorizing ? "Authorizing..." : "Authorize"}
+                          {isAuthorizing
+                            ? "Authorizing..."
+                            : isAuthorized
+                            ? "Re-auth"
+                            : "Authorize"}
                         </button>
                       )}
                       {endpoint && (
@@ -954,7 +972,7 @@ export default function MyMcpPanel() {
                         <button
                           type="button"
                           className="glass-chip-btn"
-                          onClick={() => authorizeUpstream(item)}
+                          onClick={() => authorizeUpstream(item, true)}
                         >
                           <ArrowUpRight size={11} /> Authorize now
                         </button>

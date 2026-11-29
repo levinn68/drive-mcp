@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   ChevronDown,
@@ -9,6 +9,7 @@ import {
   Globe,
   Globe2,
   KeyRound,
+  LoaderCircle,
   Lock,
   Search,
   Server,
@@ -22,6 +23,8 @@ import { explainItem, useDriveLang } from "./lang-context";
 export const MCP_CATEGORIES = [
   { id: "", label: "All" },
   { id: "remote", label: "Remote Ready" },
+  { id: "media", label: "Media & Video" },
+  { id: "design", label: "Design & UI" },
   { id: "ai", label: "AI & Agents" },
   { id: "coding", label: "Coding & Dev" },
   { id: "github", label: "GitHub & Git" },
@@ -29,8 +32,6 @@ export const MCP_CATEGORIES = [
   { id: "cloud", label: "Cloud & DevOps" },
   { id: "search", label: "Search & Docs" },
   { id: "browser", label: "Browser & Scrape" },
-  { id: "design", label: "Design & UI" },
-  { id: "media", label: "Media & Video" },
   { id: "ecommerce", label: "E-Commerce" },
   { id: "productivity", label: "Productivity" },
   { id: "messaging", label: "Messaging & Social" },
@@ -82,17 +83,82 @@ function getEntryKeys(entry) {
   return keys.filter(Boolean);
 }
 
+function normalizeCatalogItem(item) {
+  const server = item?.server || item || {};
+  const remotes = Array.isArray(server.remotes) ? server.remotes : [];
+  const packages = Array.isArray(server.packages) ? server.packages : [];
+  const repo = server.repository;
+  const repoStr = typeof repo === "string" ? repo : repo?.url || "";
+  const isRemote = remotes.length > 0;
+  const id = String(server.name || item?.name || "").trim();
+  const name = String(server.title || item?.title || id || "Unnamed MCP").trim();
+  const description = String(
+    server.description || item?.description || "MCP server indexed in DRIVE Directory."
+  ).trim();
+  const lower = `${name} ${description}`.toLowerCase();
+  const authType = !isRemote
+    ? "none"
+    : /\b(zero[- ]auth|no[- ]auth|no auth|free tier|public|docs)\b/.test(lower)
+    ? "none"
+    : /\b(api key|pat|token|bearer)\b/.test(lower)
+    ? "pat"
+    : "oauth";
+
+  return {
+    name,
+    id,
+    description,
+    version: server.version || "latest",
+    transport: isRemote ? "Remote HTTP" : packages.length ? "STDIO" : "Registry",
+    repository: repoStr,
+    sourceLabel: item?.sourceLabel || "Registry",
+    isRemote,
+    verifiedPopular: Boolean(item?.verified || item?.verifiedPopular),
+    category: item?.category || server.category || "coding",
+    authType: item?.authType || authType,
+    stars: Number(item?.stars || 0),
+    rawEntry: {
+      server: {
+        name: id,
+        title: name,
+        version: server.version || "latest",
+        description,
+        repository: repoStr ? { url: repoStr } : undefined,
+        remotes: remotes.slice(0, 2),
+      },
+    },
+  };
+}
+
+function mergeServers(base, incoming) {
+  const map = new Map();
+  for (const item of base) {
+    const key = normalizeKey(item.id || item.name);
+    if (key) map.set(key, item);
+  }
+  for (const raw of incoming) {
+    const item = raw?.rawEntry ? raw : normalizeCatalogItem(raw);
+    const key = normalizeKey(item.id || item.name);
+    if (!key || map.has(key)) continue;
+    map.set(key, item);
+  }
+  return [...map.values()];
+}
+
 export default function McpDirectoryGrid({
   initialServers = [],
   initialQuery = "",
   unavailable = false,
 }) {
   const { lang, setLang } = useDriveLang();
+  const [servers, setServers] = useState(initialServers);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("");
   const [showAllCats, setShowAllCats] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(36);
+  const [visibleLimit, setVisibleLimit] = useState(24);
   const [connectedKeys, setConnectedKeys] = useState(() => new Set());
+  const searchTimerRef = useRef(null);
 
   const loadConnected = useCallback(async () => {
     try {
@@ -146,6 +212,58 @@ export default function McpDirectoryGrid({
     };
   }, [loadConnected]);
 
+  // Background-hydrate extra registry MCPs without blocking initial paint
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    setCatalogLoading(true);
+    fetch("/api/catalog/mcp?limit=240", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.servers)) return;
+        setServers((prev) => mergeServers(prev, data.servers));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  // Debounced live remote search when user types >= 2 chars
+  useEffect(() => {
+    const q = query.trim();
+    if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    if (q.length < 2) return undefined;
+
+    let cancelled = false;
+    const controller = new AbortController();
+    searchTimerRef.current = window.setTimeout(() => {
+      setCatalogLoading(true);
+      fetch(`/api/catalog/mcp?q=${encodeURIComponent(q)}&limit=120`, {
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (cancelled || !Array.isArray(data?.servers)) return;
+          setServers((prev) => mergeServers(prev, data.servers));
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setCatalogLoading(false);
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    };
+  }, [query]);
+
   const handleOptimisticConnected = useCallback((entry) => {
     const keys = getEntryKeys(entry);
     if (!keys.length) return;
@@ -160,7 +278,7 @@ export default function McpDirectoryGrid({
     const q = query.trim().toLowerCase();
     const cat = category.trim().toLowerCase();
 
-    return initialServers.filter((entry) => {
+    return servers.filter((entry) => {
       if (connectedKeys.size > 0) {
         const entryKeys = getEntryKeys(entry);
         if (entryKeys.some((k) => connectedKeys.has(k))) {
@@ -190,7 +308,7 @@ export default function McpDirectoryGrid({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [initialServers, connectedKeys, category, query]);
+  }, [servers, connectedKeys, category, query]);
 
   const visibleServers = useMemo(
     () => filteredServers.slice(0, visibleLimit),
@@ -215,7 +333,7 @@ export default function McpDirectoryGrid({
         className="catalog-search"
         onSubmit={(e) => {
           e.preventDefault();
-          setVisibleLimit(36);
+          setVisibleLimit(24);
         }}
       >
         <Search size={15} />
@@ -224,9 +342,9 @@ export default function McpDirectoryGrid({
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setVisibleLimit(36);
+            setVisibleLimit(24);
           }}
-          placeholder="Search 10,000+ MCPs (GitHub, Supabase, Vercel, npm...)"
+          placeholder="Search MCPs (GitHub, Photoroom, Supabase, Remove BG...)"
           aria-label="Search MCP servers"
         />
         {query ? (
@@ -235,7 +353,7 @@ export default function McpDirectoryGrid({
             className="glass-chip-btn"
             onClick={() => {
               setQuery("");
-              setVisibleLimit(36);
+              setVisibleLimit(24);
             }}
             style={{ minHeight: 32, padding: "0 10px" }}
           >
@@ -254,7 +372,7 @@ export default function McpDirectoryGrid({
             className={`category-chip ${category === cat.id ? "is-active" : ""}`}
             onClick={() => {
               setCategory(cat.id);
-              setVisibleLimit(36);
+              setVisibleLimit(24);
             }}
           >
             {cat.label}
@@ -284,7 +402,8 @@ export default function McpDirectoryGrid({
           <strong>{filteredServers.length.toLocaleString()}</strong>{" "}
           {query ? `results for "${query}"` : "MCPs available"}
           <span className="registry-live">
-            <i /> Most Popular First
+            {catalogLoading ? <LoaderCircle size={11} className="spin" /> : <i />}
+            {catalogLoading ? "Syncing..." : "Most Popular First"}
           </span>
         </div>
         <div className="lang-toggle-group is-compact" role="group" aria-label="Explanation language">
@@ -392,7 +511,7 @@ export default function McpDirectoryGrid({
               <button
                 type="button"
                 className="load-more-button"
-                onClick={() => setVisibleLimit((prev) => prev + 48)}
+                onClick={() => setVisibleLimit((prev) => prev + 36)}
               >
                 Load more ({(filteredServers.length - visibleLimit).toLocaleString()} remaining)
               </button>

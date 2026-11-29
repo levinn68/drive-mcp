@@ -1,4 +1,4 @@
-/* DRIVE MCP — Pure Apple VisionOS / iOS 26 Monochrome Liquid Glass v3.0 (Zero Blue Buttons, True Optical Glassmorphism, Zero Bottom Clipping) */
+/* DRIVE MCP — Pure Apple VisionOS / iOS 26 Monochrome Liquid Glass v3.1 (60-120fps Mobile Smooth Scroll, Zero Repaint Jank) */
 
 :root {
   color-scheme: dark;
@@ -23,13 +23,13 @@
   display: none !important;
 }
 
-/* Refined Monochrome Space-Black Studio Canvas */
+/* Refined Monochrome Space-Black Studio Canvas (no background-attachment:fixed repaint jank) */
 html,
 body {
   min-height: 100svh;
-  background-color: #08080a !important;
-  background-image: linear-gradient(180deg, #121216 0%, #09090c 50%, #101014 100%) !important;
-  background-attachment: fixed !important;
+  background-color: #09090c !important;
+  background-image: linear-gradient(180deg, #121216 0%, #09090c 52%, #101014 100%) !important;
+  background-attachment: scroll !important;
   color: var(--ios-text-primary) !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -37,46 +37,45 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Neutral Silver-Pearl Ambient Orbs — gives real optical glassmorphism depth with ZERO blue/purple */
+/* Pure Radial-Gradient Ambient Orbs (ZERO filter:blur GPU stalls) */
 .ios-ambient-orbs {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
 }
 
 .ios-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(72px);
 }
 
 .ios-orb.orb-1 {
-  width: 340px;
-  height: 340px;
-  top: -80px;
-  left: -60px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.19) 0%, rgba(210, 215, 226, 0.06) 55%, transparent 72%);
+  width: 460px;
+  height: 460px;
+  top: -140px;
+  left: -120px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.11) 0%, rgba(210, 215, 226, 0.03) 45%, transparent 70%);
 }
 
 .ios-orb.orb-2 {
-  width: 380px;
-  height: 380px;
-  top: 34%;
-  right: -120px;
-  background: radial-gradient(circle, rgba(236, 234, 240, 0.15) 0%, rgba(190, 195, 208, 0.05) 55%, transparent 72%);
+  width: 500px;
+  height: 500px;
+  top: 30%;
+  right: -180px;
+  background: radial-gradient(circle, rgba(236, 234, 240, 0.09) 0%, rgba(190, 195, 208, 0.025) 45%, transparent 70%);
 }
 
 .ios-orb.orb-3 {
-  width: 420px;
-  height: 320px;
-  bottom: -60px;
-  left: 14%;
-  background: radial-gradient(circle, rgba(245, 243, 240, 0.16) 0%, rgba(200, 205, 215, 0.05) 55%, transparent 72%);
+  width: 520px;
+  height: 420px;
+  bottom: -120px;
+  left: 10%;
+  background: radial-gradient(circle, rgba(245, 243, 240, 0.09) 0%, rgba(200, 205, 215, 0.025) 45%, transparent 70%);
 }
 
-/* Remove any dark bottom vignette/scrim or inner scroll container that clips cards above the dock */
 body::after,
 body::before,
 .drive-app::after,
@@ -90,7 +89,6 @@ body::before,
   background: transparent !important;
 }
 
-/* 1. Eliminate landing-page marketing filler boxes */
 .panel-welcome,
 .welcome-orbit,
 .quick-stats,
@@ -104,7 +102,6 @@ body::before,
   display: none !important;
 }
 
-/* 2. Full-Flow Document Scroll (cards glide right behind translucent Topbar & Bottom Dock!) */
 .drive-app {
   position: relative !important;
   z-index: 1 !important;
@@ -131,7 +128,7 @@ body::before,
   transform: none !important;
 }
 
-/* Clean Apple Monochrome Liquid Glass Topbar */
+/* Clean Apple Monochrome Liquid Glass Topbar (GPU-friendly 18px blur) */
 .app-topbar {
   position: sticky !important;
   top: 8px !important;
@@ -143,19 +140,13 @@ body::before,
   padding: 7px 9px !important;
   margin-bottom: 12px !important;
   border-radius: 999px !important;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.05) 55%,
-    rgba(255, 255, 255, 0.08) 100%
-  ) !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(185%) !important;
-  backdrop-filter: blur(40px) saturate(185%) !important;
+  background: rgba(24, 24, 29, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: blur(18px) saturate(150%) !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 14px 36px rgba(0, 0, 0, 0.42) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 10px 26px rgba(0, 0, 0, 0.4) !important;
 }
 
 .app-brand {
@@ -215,7 +206,7 @@ body::before,
   transform: scale(0.95) !important;
 }
 
-/* 3. Clear Frosted Liquid Glass Segmented Sub-Tabs */
+/* Segmented Sub-Tabs */
 .drive-mcp-workspace {
   display: flex;
   flex-direction: column;
@@ -234,11 +225,9 @@ body::before,
   width: min(100%, 400px);
   padding: 4px;
   border-radius: 999px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  background: rgba(26, 26, 32, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  backdrop-filter: blur(36px) saturate(185%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 26px rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
 .drive-subtabs.is-2 {
@@ -256,8 +245,8 @@ body::before,
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.13));
   border: 1px solid rgba(255, 255, 255, 0.36);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.56), 0 4px 14px rgba(0, 0, 0, 0.28);
-  transform: translateX(calc(var(--sub-index, 0) * 100%));
-  transition: transform 240ms var(--drive-spring);
+  transform: translate3d(calc(var(--sub-index, 0) * 100%), 0, 0);
+  transition: transform 220ms var(--drive-spring);
   pointer-events: none;
   will-change: transform;
 }
@@ -277,7 +266,7 @@ body::before,
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: color 160ms ease, transform 100ms ease-out;
+  transition: color 140ms ease, transform 100ms ease-out;
 }
 
 .drive-subtab-btn.is-active {
@@ -344,7 +333,6 @@ body::before,
   border-color: rgba(48, 209, 88, 0.32) !important;
 }
 
-/* Explanation Language ID/EN Toggle Pill */
 .lang-toggle-group {
   display: inline-flex;
   align-items: center;
@@ -391,7 +379,7 @@ body::before,
   flex-wrap: wrap !important;
 }
 
-/* Portal Skill Inspector Modal — Apple Liquid Glass Sheet */
+/* Portal Skill Inspector Modal */
 .skill-inspector-backdrop {
   position: fixed;
   inset: 0;
@@ -400,9 +388,9 @@ body::before,
   align-items: center;
   justify-content: center;
   padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
-  background: rgba(0, 0, 0, 0.64);
-  -webkit-backdrop-filter: blur(22px);
-  backdrop-filter: blur(22px);
+  background: rgba(0, 0, 0, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 .skill-inspector-modal {
@@ -413,10 +401,8 @@ body::before,
   overflow: hidden;
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(24, 24, 28, 0.88));
-  -webkit-backdrop-filter: blur(44px) saturate(185%);
-  backdrop-filter: blur(44px) saturate(185%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.36), 0 28px 68px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(155deg, rgba(36, 36, 44, 0.96), rgba(18, 18, 22, 0.98));
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.32), 0 24px 60px rgba(0, 0, 0, 0.72);
 }
 
 .skill-inspector-head {
@@ -555,7 +541,7 @@ body::before,
   color: rgba(235, 235, 245, 0.8);
 }
 
-/* My MCPs Frosted Liquid Glass Cards & Tools Drawer */
+/* My MCPs Smooth Frosted Cards (Zero per-card backdrop-filter GPU stall) */
 .my-mcp-summary-strip {
   display: flex;
   align-items: center;
@@ -566,10 +552,8 @@ body::before,
   margin-bottom: 12px;
   border-radius: 24px;
   border: 1px solid var(--ios-glass-edge);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.06) 100%);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  backdrop-filter: blur(36px) saturate(185%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.32), 0 12px 28px rgba(0, 0, 0, 0.34);
+  background: linear-gradient(135deg, rgba(36, 36, 44, 0.86) 0%, rgba(20, 20, 25, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
 .my-mcp-counts {
@@ -612,10 +596,11 @@ body::before,
   padding: 14px;
   border-radius: 24px;
   border: 1px solid var(--ios-glass-edge);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0.06) 100%);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  backdrop-filter: blur(36px) saturate(185%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.34), inset 1px 0 0 rgba(255, 255, 255, 0.12), 0 14px 32px rgba(0, 0, 0, 0.36);
+  background: linear-gradient(135deg, rgba(34, 34, 42, 0.88) 0%, rgba(18, 18, 23, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(0, 0, 0, 0.3);
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 138px;
 }
 
 .my-mcp-row-main {
@@ -767,15 +752,14 @@ body::before,
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  transform: translateX(0);
+  transform: translate3d(0, 0, 0);
   transition: transform 220ms var(--drive-spring-pop);
 }
 
 .ios-toggle.is-on .ios-toggle-thumb {
-  transform: translateX(20px);
+  transform: translate3d(20px, 0, 0);
 }
 
-/* Custom Skill Upload Dropzone */
 .custom-upload-drop {
   display: grid;
   justify-items: center;
@@ -827,25 +811,18 @@ body::before,
   resize: vertical;
 }
 
-/* 4. Rich iOS Account Page Cards (True Frosted Liquid Glass) */
+/* Account Page Cards (Smooth frosted look, no per-card backdrop-filter jank) */
 .account-profile-card,
 .account-glass-panel,
 .account-active-card {
   border-radius: 26px !important;
   border: 1px solid var(--ios-glass-edge) !important;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.03) 48%,
-    rgba(255, 255, 255, 0.07) 100%
-  ) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
-  backdrop-filter: blur(36px) saturate(185%) !important;
+  background: linear-gradient(135deg, rgba(36, 36, 44, 0.88) 0%, rgba(18, 18, 23, 0.94) 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
-    inset 1px 0 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.07),
-    0 16px 36px rgba(0, 0, 0, 0.38) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 10px 24px rgba(0, 0, 0, 0.32) !important;
 }
 
 .account-profile-card {
@@ -982,10 +959,8 @@ body::before,
   padding: 0 15px;
   border-radius: 20px;
   border: 1px solid var(--ios-glass-edge);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-  -webkit-backdrop-filter: blur(32px) saturate(185%);
-  backdrop-filter: blur(32px) saturate(185%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  background: linear-gradient(135deg, rgba(36, 36, 44, 0.88), rgba(20, 20, 26, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   color: #ffffff;
   font-size: 12.5px;
   font-weight: 600;
@@ -1088,10 +1063,8 @@ body::before,
   padding: 16px;
   border-radius: 26px;
   border: 1px solid var(--ios-glass-edge);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.06));
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  backdrop-filter: blur(36px) saturate(185%);
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.34), 0 16px 36px rgba(0, 0, 0, 0.38);
+  background: linear-gradient(135deg, rgba(36, 36, 44, 0.9), rgba(18, 18, 23, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 10px 24px rgba(0, 0, 0, 0.34);
 }
 
 .custom-fields {
@@ -1179,7 +1152,7 @@ body::before,
   border-radius: 18px;
   font-size: 12.5px;
   line-height: 1.45;
-  animation: driveToastIn 200ms var(--drive-spring) both;
+  animation: driveToastIn 180ms var(--drive-spring) both;
 }
 
 .custom-form-alert.is-success {
@@ -1201,7 +1174,6 @@ body::before,
   color: var(--ios-text-secondary);
 }
 
-/* Primary CTA Buttons — Pure Apple Pearl-White Frosted Glass (ZERO Blue!) */
 .skill-install-btn,
 .add-mcp-btn,
 .top-pill-btn.is-accent,
@@ -1216,7 +1188,7 @@ body::before,
   font-weight: 700 !important;
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 6px 20px rgba(255, 255, 255, 0.14) !important;
+    0 4px 14px rgba(255, 255, 255, 0.12) !important;
 }
 
 .skill-install-btn,
@@ -1244,17 +1216,15 @@ body::before,
   border-color: rgba(48, 209, 88, 0.4) !important;
   color: #86efac !important;
   box-shadow: none !important;
-  animation: driveSpringPop 260ms var(--drive-spring-pop) both;
 }
 
-/* 5. Frosted Glass Search & Chips */
 .catalog-search {
   border-radius: 999px !important;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04)) !important;
+  background: rgba(26, 26, 32, 0.88) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(185%) !important;
-  backdrop-filter: blur(32px) saturate(185%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 .glass-chip-btn {
@@ -1294,12 +1264,12 @@ body::before,
   display: inline-flex !important;
   align-items: center !important;
   gap: 4px !important;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04)) !important;
+  background: rgba(30, 30, 36, 0.86) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: rgba(240, 240, 248, 0.82) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  color: rgba(240, 240, 248, 0.84) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
 .category-chip.is-active,
@@ -1308,7 +1278,7 @@ body::before,
   background: rgba(255, 255, 255, 0.92) !important;
   border-color: #ffffff !important;
   color: #09090c !important;
-  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.16) !important;
 }
 
 .category-chip.is-more-chip {
@@ -1317,7 +1287,7 @@ body::before,
   background: rgba(255, 255, 255, 0.12) !important;
 }
 
-/* 6. Floating Pure Liquid Glass 3-Tab Bottom Dock (Zero Background Bar Covering Content) */
+/* Floating Liquid Glass 3-Tab Bottom Dock (GPU-friendly 18px blur) */
 .bottom-dock-stage {
   position: fixed !important;
   left: 0 !important;
@@ -1346,19 +1316,13 @@ body::before,
   height: 58px !important;
   padding: 6px !important;
   border-radius: 999px !important;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.06) 55%,
-    rgba(255, 255, 255, 0.1) 100%
-  ) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  -webkit-backdrop-filter: blur(44px) saturate(200%) !important;
-  backdrop-filter: blur(44px) saturate(200%) !important;
+  background: rgba(22, 22, 27, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: blur(18px) saturate(150%) !important;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.12),
-    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+    inset 0 1px 1px rgba(255, 255, 255, 0.36),
+    0 14px 34px rgba(0, 0, 0, 0.5) !important;
   touch-action: pan-y !important;
   user-select: none !important;
 }
@@ -1372,24 +1336,20 @@ body::before,
   border-radius: 999px !important;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.3) 0%,
-    rgba(255, 255, 255, 0.14) 100%
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.13) 100%
   ) !important;
-  border: 1px solid rgba(255, 255, 255, 0.44) !important;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.68),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.16),
-    0 4px 14px rgba(0, 0, 0, 0.26) !important;
-  transform: translateX(calc(var(--lens-index, 0) * 100%)) !important;
-  transition: transform 240ms var(--drive-spring), filter 160ms ease !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.58) !important;
+  transform: translate3d(calc(var(--lens-index, 0) * 100%), 0, 0) !important;
+  transition: transform 220ms var(--drive-spring) !important;
   pointer-events: none !important;
   will-change: transform !important;
 }
 
 .liquid-navbar-3.is-gliding .liquid-lens-pill,
 .liquid-navbar-3.is-dragging .liquid-lens-pill {
-  transform: translateX(calc(var(--lens-index, 0) * 100%)) scaleX(1.04) scaleY(0.96) !important;
-  filter: brightness(1.08) !important;
+  transform: translate3d(calc(var(--lens-index, 0) * 100%), 0, 0) scaleX(1.04) scaleY(0.96) !important;
 }
 
 .liquid-navbar-3 .dock-item {
@@ -1429,18 +1389,18 @@ body::before,
   line-height: 1 !important;
 }
 
-/* 7. Sticky OAuth Return Bar */
+/* Sticky OAuth Return Bar */
 .oauth-return-bar {
   position: sticky;
   top: 0;
   z-index: 95;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
-  background: rgba(24, 24, 28, 0.8);
+  background: rgba(22, 22, 26, 0.92);
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(36px) saturate(185%);
-  backdrop-filter: blur(36px) saturate(185%);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  animation: driveToastIn 220ms var(--drive-spring) both;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  animation: driveToastIn 180ms var(--drive-spring) both;
 }
 
 .oauth-return-inner {
@@ -1524,7 +1484,6 @@ body::before,
   place-items: center;
 }
 
-/* 8. Flat Canvas Sections & Stacked Multi-Row Category Grid */
 .catalog-section,
 .platform-section,
 .my-mcps-section,
@@ -1578,31 +1537,18 @@ body::before,
   white-space: nowrap !important;
 }
 
-/* 9. Motion Primitives */
 @keyframes driveToastIn {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translate3d(0, -6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes driveSpringPop {
-  0% {
-    transform: scale(0.94);
-  }
-  65% {
-    transform: scale(1.03);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* TRUE APPLE VISIONOS / iOS 26 TRANSLUCENT GLASSMORPHISM SQUIRCLE CARDS */
+/* Smooth 60-120fps Squircle Cards (Zero per-card backdrop-filter GPU bottleneck) */
 .integration-card,
 .server-card,
 .skill-repository-card {
@@ -1612,20 +1558,20 @@ body::before,
   min-width: 0 !important;
   overflow: visible !important;
   border-radius: 26px !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.035) 45%,
-    rgba(255, 255, 255, 0.07) 100%
+    145deg,
+    rgba(36, 36, 44, 0.88) 0%,
+    rgba(19, 19, 24, 0.94) 100%
   ) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
-  backdrop-filter: blur(36px) saturate(185%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
-    inset 1px 0 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.07),
-    0 16px 36px rgba(0, 0, 0, 0.36) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 20px rgba(0, 0, 0, 0.3) !important;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
 }
 
 .integration-card h3,
@@ -1738,7 +1684,7 @@ body::before,
   .skill-repository-card {
     padding: 12px !important;
     border-radius: 22px !important;
-    transition: transform 130ms ease-out !important;
+    transition: transform 110ms ease-out !important;
   }
 
   .integration-card:active,
@@ -1815,9 +1761,7 @@ body::before,
 
 @media (prefers-reduced-motion: reduce) {
   .oauth-return-bar,
-  .custom-form-alert,
-  .skill-install-btn.is-installed,
-  .add-mcp-btn.is-installed {
+  .custom-form-alert {
     animation: none !important;
   }
   .liquid-lens-pill,

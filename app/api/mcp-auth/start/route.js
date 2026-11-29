@@ -54,6 +54,8 @@ export async function POST(request) {
   const connectionId = String(body.connectionId || "").trim();
   const endpointUrl = String(body.endpointUrl || "").trim();
   const serverTitle = String(body.serverTitle || "MCP Server").trim().slice(0, 100);
+  const websiteUrl = typeof body.websiteUrl === "string" ? body.websiteUrl.trim() : "";
+  const repositoryUrl = typeof body.repositoryUrl === "string" ? body.repositoryUrl.trim() : "";
   const bearerToken = typeof body.bearerToken === "string" ? body.bearerToken.trim() : "";
   const customClientId = typeof body.oauthClientId === "string" ? body.oauthClientId.trim() : "";
   const customClientSecret =
@@ -106,6 +108,8 @@ export async function POST(request) {
     connectionId,
     userToken: auth.token,
     userId: auth.user.id,
+    websiteUrl,
+    repositoryUrl,
     customClientId,
     customClientSecret,
     forceAuth,
@@ -128,7 +132,7 @@ export async function POST(request) {
   if (prepared.mode === "bearer") {
     return NextResponse.json({
       mode: "bearer",
-      authType: prepared.hints?.authType || "oauth",
+      authType: prepared.hints?.authType || "pat",
       supportsOAuthApp: Boolean(prepared.supportsOAuthApp),
       callbackUrl: prepared.redirectUri,
       tokenPortalUrl: prepared.hints?.tokenPortalUrl || "",

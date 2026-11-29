@@ -58,6 +58,7 @@ export async function POST(request) {
   const customClientId = typeof body.oauthClientId === "string" ? body.oauthClientId.trim() : "";
   const customClientSecret =
     typeof body.oauthClientSecret === "string" ? body.oauthClientSecret.trim() : "";
+  const forceAuth = Boolean(body.forceAuth);
 
   if (!connectionId || !isSafeHttpsUrl(endpointUrl)) {
     return NextResponse.json(
@@ -106,6 +107,7 @@ export async function POST(request) {
     userToken: auth.token,
     customClientId,
     customClientSecret,
+    forceAuth,
   });
 
   if (prepared.mode === "none") {
@@ -114,20 +116,12 @@ export async function POST(request) {
       .update({ enabled: true, updated_at: new Date().toISOString() })
       .eq("id", connectionId)
       .eq("user_id", auth.user.id);
-    const res = NextResponse.json({
+    return NextResponse.json({
       mode: "none",
       verified: true,
       authorized: true,
       message: `${serverTitle} langsung aktif (publik, tidak perlu login atau token).`,
     });
-    res.cookies.set(`drive_mcp_tok_${connectionId.slice(0, 12)}`, "__public__", {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
-    return res;
   }
 
   if (prepared.mode === "bearer") {

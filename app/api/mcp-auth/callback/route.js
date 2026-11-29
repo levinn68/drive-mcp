@@ -68,8 +68,8 @@ export async function GET(request) {
       );
     }
 
-    // Mark connection enabled AND persist encrypted upstream token in user's Supabase account
-    // so AI clients (Grok, Claude, Gemini, ChatGPT) can directly proxy this OAuth MCP's tools!
+    // Mark connection enabled AND persist encrypted access + refresh token in Supabase
+    // so AI clients stay authorized automatically without repeated re-auth!
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (supabaseUrl && supabaseKey && pending.userToken && pending.connectionId) {
@@ -90,6 +90,10 @@ export async function GET(request) {
           expiresIn: tokenData.expires_in,
           userToken: pending.userToken,
           endpointUrl: pending.resource || "",
+          refreshToken: tokenData.refresh_token || "",
+          tokenEndpoint: pending.tokenEndpoint || "",
+          clientId: pending.clientId || "",
+          clientSecret: pending.clientSecret || "",
         });
       }
     }

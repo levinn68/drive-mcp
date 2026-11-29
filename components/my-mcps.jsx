@@ -49,7 +49,7 @@ function derivePortalFallback(endpointUrl) {
   try {
     const u = new URL(endpointUrl);
     const host = u.hostname.toLowerCase();
-    const stripped = host.replace(/^(mcp|api|agents|oauth|auth)\./, "");
+    const stripped = host.replace(/^(?:[a-z0-9-]+\.)?(mcp|api|agents|agent|oauth|auth)\./, "");
     if (stripped !== host && stripped.includes(".")) return `https://${stripped}`;
     return u.origin;
   } catch {
@@ -64,7 +64,10 @@ function getAuthMethodLabel(endpointUrl) {
     lower.includes("context7.com") ||
     lower.includes("deepwiki.com") ||
     lower.includes("developers.openai.com") ||
-    lower.includes("docs.mcp.cloudflare.com")
+    lower.includes("docs.mcp.cloudflare.com") ||
+    lower.includes("photosweat.shop") ||
+    lower.includes("backgone.com") ||
+    lower.includes("unmerge.app")
   ) {
     return { label: "No Auth", cls: "is-auth-none", isNoAuth: true };
   }
@@ -75,7 +78,12 @@ function getAuthMethodLabel(endpointUrl) {
     lower.includes("apify") ||
     lower.includes("exa.ai") ||
     lower.includes("snyk") ||
-    lower.includes("datadog")
+    lower.includes("datadog") ||
+    lower.includes("photoroom.com") ||
+    lower.includes("recraft.ai") ||
+    lower.includes("fal.ai") ||
+    lower.includes("elevenlabs.io") ||
+    lower.includes("comfy.org")
   ) {
     return { label: "PAT / Token", cls: "is-auth-pat", isNoAuth: false };
   }
@@ -252,6 +260,13 @@ export default function MyMcpPanel() {
   const [toolSearchById, setToolSearchById] = useState({});
 
   const tokenRef = useRef("");
+  const bearerFormRef = useRef(null);
+
+  useEffect(() => {
+    if (bearerTarget?.id && bearerFormRef.current) {
+      bearerFormRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [bearerTarget]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -726,6 +741,7 @@ export default function MyMcpPanel() {
 
       {bearerTarget && (
         <form
+          ref={bearerFormRef}
           className="custom-form-clean"
           onSubmit={saveManualAuth}
           style={{ marginBottom: 14 }}

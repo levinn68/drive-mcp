@@ -21,14 +21,14 @@ function resolvePublicOrigin(request) {
   return `${proto}://${host}`;
 }
 
-// 1-tap direct OAuth redirect from AI chat (Grok, Claude, ChatGPT) straight to the provider's Allow screen
+// 1-tap direct OAuth redirect from AI chat straight to the provider's Allow screen
 export async function GET(request) {
   const url = new URL(request.url);
   const origin = resolvePublicOrigin(request);
   const signedToken = url.searchParams.get("t") || "";
 
   const payload = verifySignedGoToken(signedToken);
-  if (!payload || !payload.connectionId || !isSafeHttpsUrl(payload.endpointUrl) || !payload.userToken) {
+  if (!payload || !payload.connectionId || !isSafeHttpsUrl(payload.endpointUrl) || (!payload.userToken && !payload.userId)) {
     return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=link_expired_open_my_mcps`);
   }
 
@@ -37,7 +37,9 @@ export async function GET(request) {
     reqOrigin: origin,
     serverTitle: payload.serverTitle || "MCP Server",
     connectionId: payload.connectionId,
-    userToken: payload.userToken,
+    userToken: payload.userToken || "",
+    userId: payload.userId || "",
+    forceAuth: true,
   });
 
   if (prepared.mode === "oauth" && prepared.authorizeUrl) {

@@ -105,6 +105,7 @@ export async function POST(request) {
     serverTitle,
     connectionId,
     userToken: auth.token,
+    userId: auth.user.id,
     customClientId,
     customClientSecret,
     forceAuth,

@@ -1,9 +1,57 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { saveUserMcpToken } from "../../../../lib/mcp-token-store";
+import {
+  decryptPendingOAuthState,
+  persistOAuthCallbackToken,
+} from "../../../../lib/mcp-token-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function resolvePendingState(state, cookieRaw) {
+  // 1. Primary: self-contained AES-256-GCM encrypted OAuth state parameter
+  //    (survives mobile browser/Custom Tab switches & avoids 4KB cookie limits)
+  const fromState = decryptPendingOAuthState(state);
+  if (fromState) {
+    return {
+      codeVerifier: fromState.cv,
+      clientId: fromState.cid,
+      clientSecret: fromState.cs || "",
+      tokenEndpoint: fromState.te,
+      redirectUri: fromState.ru,
+      resource: fromState.res || "",
+      connectionId: fromState.conn,
+      serverTitle: fromState.st || "MCP",
+      userId: fromState.uid || "",
+      userToken: "",
+    };
+  }
+
+  // 2. Fallback: encrypted or legacy base64url cookie
+  if (!cookieRaw) return null;
+  const fromCookieEnc = decryptPendingOAuthState(cookieRaw);
+  if (fromCookieEnc) {
+    return {
+      codeVerifier: fromCookieEnc.cv,
+      clientId: fromCookieEnc.cid,
+      clientSecret: fromCookieEnc.cs || "",
+      tokenEndpoint: fromCookieEnc.te,
+      redirectUri: fromCookieEnc.ru,
+      resource: fromCookieEnc.res || "",
+      connectionId: fromCookieEnc.conn,
+      serverTitle: fromCookieEnc.st || "MCP",
+      userId: fromCookieEnc.uid || "",
+      userToken: "",
+    };
+  }
+
+  try {
+    const legacy = JSON.parse(Buffer.from(cookieRaw, "base64url").toString("utf8"));
+    if (legacy && legacy.state === state) {
+      return legacy;
+    }
+  } catch {}
+  return null;
+}
 
 export async function GET(request) {
   const url = new URL(request.url);
@@ -20,19 +68,13 @@ export async function GET(request) {
       `${origin}/mcp?mcp_auth=error&reason=${encodeURIComponent(reason.slice(0, 160))}`
     );
   }
-  if (!code || !state || !cookieRaw) {
+  if (!code || !state) {
     return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=missing_oauth_state`);
   }
 
-  let pending;
-  try {
-    pending = JSON.parse(Buffer.from(cookieRaw, "base64url").toString("utf8"));
-  } catch {
-    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=invalid_state`);
-  }
-
-  if (pending.state !== state) {
-    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=state_mismatch`);
+  const pending = resolvePendingState(state, cookieRaw);
+  if (!pending || !pending.tokenEndpoint || !pending.clientId) {
+    return NextResponse.redirect(`${origin}/mcp?mcp_auth=error&reason=invalid_or_expired_state`);
   }
 
   try {
@@ -68,35 +110,18 @@ export async function GET(request) {
       );
     }
 
-    // Mark connection enabled AND persist encrypted access + refresh token in Supabase
-    // so AI clients stay authorized automatically without repeated re-auth!
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (supabaseUrl && supabaseKey && pending.userToken && pending.connectionId) {
-      const supabase = createClient(supabaseUrl, supabaseKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-        global: { headers: { Authorization: `Bearer ${pending.userToken}` } },
-      });
-      await supabase
-        .from("user_mcp_connections")
-        .update({ enabled: true, updated_at: new Date().toISOString() })
-        .eq("id", pending.connectionId);
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser(pending.userToken);
-      if (user) {
-        await saveUserMcpToken(supabase, user, pending.connectionId, tokenData.access_token, {
-          expiresIn: tokenData.expires_in,
-          userToken: pending.userToken,
-          endpointUrl: pending.resource || "",
-          refreshToken: tokenData.refresh_token || "",
-          tokenEndpoint: pending.tokenEndpoint || "",
-          clientId: pending.clientId || "",
-          clientSecret: pending.clientSecret || "",
-        });
-      }
-    }
+    await persistOAuthCallbackToken({
+      userId: pending.userId || "",
+      userToken: pending.userToken || "",
+      connectionId: pending.connectionId || "",
+      accessToken: tokenData.access_token,
+      expiresIn: tokenData.expires_in,
+      endpointUrl: pending.resource || "",
+      refreshToken: tokenData.refresh_token || "",
+      tokenEndpoint: pending.tokenEndpoint || "",
+      clientId: pending.clientId || "",
+      clientSecret: pending.clientSecret || "",
+    });
 
     const dest = `${origin}/mcp?mcp_auth=connected&server=${encodeURIComponent(
       pending.serverTitle || "MCP"

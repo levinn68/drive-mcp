@@ -17,10 +17,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Terminal,
   User,
 } from "lucide-react";
 import { useDriveLang } from "./lang-context";
 import DriveLogo from "./drive-logo";
+import ClientSetupModal from "./client-setup-modal";
 
 const NAV_ITEMS = [
   { id: "mcp", label: "MCP Hub", short: "MCP", path: "/mcp", icon: Cable },
@@ -55,7 +57,7 @@ function getSupabaseClient() {
   return createBrowserClient(url, key);
 }
 
-function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
+function AccountStatusPanel({ onNavigate, onOpenSetup, serverCount = 0 }) {
   const { lang, setLang } = useDriveLang();
   const [session, setSession] = useState(null);
   const [mcp, setMcp] = useState([]);
@@ -126,21 +128,9 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
     };
   }, [refresh]);
 
-  async function handleSignIn() {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
+  function handleSignIn() {
     setAuthBusy(true);
-    try {
-      await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/mcp?tab=my")}`,
-        },
-      });
-    } catch (e) {
-      setError(e?.message || "Failed to start Google sign-in.");
-      setAuthBusy(false);
-    }
+    window.location.assign(`/api/auth/google?next=${encodeURIComponent("/mcp?tab=my")}`);
   }
 
   async function handleSignOut() {
@@ -285,10 +275,15 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
               <small>Use one endpoint to connect all your active MCPs &amp; Skills to any AI client</small>
             </div>
           </div>
-          <button type="button" className="glass-chip-btn" onClick={copyGateway}>
-            {copiedGateway ? <Check size={12} /> : <Copy size={12} />}
-            {copiedGateway ? "Copied" : "Copy URL"}
-          </button>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className="glass-chip-btn" onClick={onOpenSetup}>
+              <Terminal size={12} /> Setup AI Client
+            </button>
+            <button type="button" className="glass-chip-btn" onClick={copyGateway}>
+              {copiedGateway ? <Check size={12} /> : <Copy size={12} />}
+              {copiedGateway ? "Copied" : "Copy URL"}
+            </button>
+          </div>
         </div>
         <div className="account-gateway-box">
           <code>{gatewayUrl}</code>
@@ -298,6 +293,7 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
           <span>ChatGPT</span>
           <span>Cursor</span>
           <span>Windsurf</span>
+          <span>VS Code</span>
           <span>Gemini CLI</span>
         </div>
       </article>
@@ -344,7 +340,7 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
           <div className="ios-settings-row">
             <div>
               <strong>OAuth 2.1 &amp; Token Vault</strong>
-              <small>PKCE S256, CIMD &amp; DCR with HttpOnly cookies</small>
+              <small>PKCE S256, CIMD &amp; DCR with AES-256-GCM encryption</small>
             </div>
             <span className="status is-enabled">Protected</span>
           </div>
@@ -352,7 +348,7 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
           <div className="ios-settings-row">
             <div>
               <strong>Multi-Registry Index</strong>
-              <small>Official Registry, Glama, npm, PulseMCP &amp; skills.sh</small>
+              <small>Official Registry, PulseMCP, npm, Docker Hub &amp; Crates.io</small>
             </div>
             <span className="version-pill">
               <Layers size={10} /> {serverCount > 100 ? `${serverCount.toLocaleString()} MCPs` : "Live Index"}
@@ -389,10 +385,10 @@ function AccountStatusPanel({ onNavigate, serverCount = 0 }) {
         <button
           type="button"
           className="account-quick-tile"
-          onClick={() => onNavigate("mcp", "custom")}
+          onClick={onOpenSetup}
         >
-          <Plus size={16} />
-          <span>Add Custom MCP</span>
+          <Terminal size={16} />
+          <span>Setup AI Client</span>
         </button>
       </div>
     </section>
@@ -425,12 +421,20 @@ export default function WorkspaceTabs({
   const [mountedSubTabs, setMountedSubTabs] = useState(
     () => new Set([initialSubTab === "my" || initialSubTab === "custom" ? initialSubTab : "discover"])
   );
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [gatewayUrl, setGatewayUrl] = useState("https://drive-mcp-five.vercel.app/api/mcp");
   const [dragIndex, setDragIndex] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isAnimatingLens, setIsAnimatingLens] = useState(false);
 
   const dockRef = useRef(null);
   const glideTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setGatewayUrl(`${window.location.origin}/api/mcp`);
+    }
+  }, []);
 
   const activeIndex = Math.max(
     0,
@@ -614,24 +618,11 @@ export default function WorkspaceTabs({
           <button
             type="button"
             className="top-pill-btn"
-            onClick={() => {
-              if (active === "mcp") {
-                selectSubTab(mcpView === "discover" ? "my" : "discover");
-              } else {
-                selectTab("mcp", true);
-                selectSubTab("discover");
-              }
-            }}
-            title="Browse MCP Directory"
+            onClick={() => setSetupOpen(true)}
+            title="1-Click AI Client Setup"
           >
-            <Compass size={13} />
-            <span>
-              {active === "mcp" && mcpView === "discover"
-                ? "My MCPs"
-                : active === "skills"
-                ? "MCPs"
-                : "Directory"}
-            </span>
+            <Terminal size={13} />
+            <span>Setup</span>
           </button>
 
           <button
@@ -713,6 +704,7 @@ export default function WorkspaceTabs({
           <div className="app-panel" hidden={active !== "account"}>
             <AccountStatusPanel
               onNavigate={handleAccountNavigate}
+              onOpenSetup={() => setSetupOpen(true)}
               serverCount={serverCount}
             />
           </div>
@@ -756,6 +748,12 @@ export default function WorkspaceTabs({
           })}
         </nav>
       </div>
+
+      <ClientSetupModal
+        open={setupOpen}
+        onClose={() => setSetupOpen(false)}
+        gatewayUrl={gatewayUrl}
+      />
     </main>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AddMcpButton } from "./my-mcps";
 import { explainItem, useDriveLang } from "./lang-context";
+import StarterPacks from "./starter-packs";
 
 export const MCP_CATEGORIES = [
   { id: "", label: "All" },
@@ -217,7 +218,6 @@ export default function McpDirectoryGrid({
     };
   }, [loadConnected]);
 
-  // Background-hydrate page 1 of multi-registry catalog without blocking initial paint
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
@@ -242,7 +242,6 @@ export default function McpDirectoryGrid({
     };
   }, []);
 
-  // On-demand fetch when user picks a specific category chip
   useEffect(() => {
     if (!category || category === "remote" || loadedCatsRef.current.has(category)) return;
     loadedCatsRef.current.add(category);
@@ -267,7 +266,6 @@ export default function McpDirectoryGrid({
     };
   }, [category]);
 
-  // Debounced live remote search when user types >= 2 chars
   useEffect(() => {
     const q = query.trim();
     if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
@@ -462,6 +460,8 @@ export default function McpDirectoryGrid({
           </button>
         )}
       </div>
+
+      {!query && !category && <StarterPacks />}
 
       <div className="directory-toolbar">
         <div className="directory-stats">

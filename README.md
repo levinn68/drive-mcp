@@ -1,90 +1,182 @@
-# DRIVE
+<div align="center">
+
+# DRIVE MCP
 
 **One Hub. Every Connection.**
 
-DRIVE is a directory for finding MCP servers and a workspace for managing remote MCP connections. The directory reads from the official MCP Registry; custom endpoints are stored privately per signed-in user.
+A universal **Model Context Protocol (MCP) Gateway**, **Multi-Registry Directory (10,000+ MCPs)**, and **Agent Skills Hub** with built-in **OAuth 2.1 (PKCE S256 / CIMD / DCR)** and **NVIDIA SkillSpector** security scanning.
 
-## What is in the repository
+[![Live App](https://img.shields.io/badge/Live%20Demo-drive--mcp--five.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://drive-mcp-five.vercel.app/mcp)
+[![Next.js](https://img.shields.io/badge/Next.js-App%20Router-111111?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![MCP Spec](https://img.shields.io/badge/MCP-2025--03--26-30d158?style=for-the-badge)](https://modelcontextprotocol.io/)
+[![OAuth 2.1](https://img.shields.io/badge/Auth-OAuth%202.1%20%2B%20PKCE-0a84ff?style=for-the-badge)](https://oauth.net/2.1/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-ffffff?style=for-the-badge)](./LICENSE)
 
-- `app/page.js` — directory UI and official registry listing.
-- `app/api/registry/sync/route.js` — protected, paginated registry importer.
-- `app/api/custom-servers/route.js` — authenticated custom endpoint registration.
-- `components/custom-mcp-form.jsx` — email-link sign-in and custom endpoint form.
-- `app/auth/callback/route.js` — Supabase PKCE callback.
-- `supabase/migrations/` — database schema and row-level security policies.
+[Try Live App](https://drive-mcp-five.vercel.app/mcp) · [Quick Start](#1-minute-quick-start) · [Architecture](#architecture) · [Self-Host Guide](#self-hosting-vercel--supabase) · [Contributing](./CONTRIBUTING.md)
 
-## Data sources and sync
+</div>
 
-The directory reads from the official MCP Registry API:
+---
 
-`https://registry.modelcontextprotocol.io/v0.1/servers`
+## Why DRIVE MCP?
 
-The importer uses `version=latest`, follows the opaque `metadata.nextCursor` cursor, and processes up to five pages of 100 records per run. It can be called repeatedly until `hasMore` is false. Imported entries are marked `unverified`; appearing in a registry is not a security review.
+Connecting AI assistants to 10+ tools usually means juggling local configs, broken OAuth flows, expired tokens, and unverified community packages. **DRIVE MCP** gives you **one single Streamable HTTP endpoint** (`/api/mcp`) that routes tool calls to every remote MCP server and Agent Skill enabled in your workspace.
 
-## Environment variables
+| Capability | Standard Manual Setup | DRIVE MCP |
+| :--- | :--- | :--- |
+| **Client Configuration** | Repeat JSON config per server, per IDE | **1 URL** (`https://drive-mcp-five.vercel.app/api/mcp`) for all clients |
+| **OAuth 2.1 & Token Refresh** | Manual tokens, frequent expiry | **PKCE S256 + CIMD + DCR** with encrypted AES-256-GCM auto-refresh |
+| **Discovery** | Hunt across GitHub & npm manually | **10,000+ MCPs** across Official Registry, PulseMCP, npm, Docker & Crates |
+| **1-Click Starter Packs** | Install one by one | **AI Media & Editing**, **Fullstack Dev**, and **Web Research** packs |
+| **Agent Skills Security** | Blindly trust community markdown | **NVIDIA SkillSpector** static scan before import |
 
-Set these in Vercel for Production, Preview and Development:
+---
 
-- `NEXT_PUBLIC_SUPABASE_URL` — Supabase project URL.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase publishable key.
-- `SUPABASE_URL` — server-side Supabase project URL.
-- `SUPABASE_SERVICE_ROLE_KEY` — server-only service role key. Never use a `NEXT_PUBLIC_` prefix.
-- `REGISTRY_SYNC_SECRET` — long random secret used to protect the sync endpoint.
-- `DRIVE_SKILLSPECTOR_URL` — private HTTPS base URL of the separately deployed SkillSpector scanner service.
-- `DRIVE_SKILLSPECTOR_TOKEN` — server-only bearer token shared with the scanner container. Never expose either scanner variable with a `NEXT_PUBLIC_` prefix.
+## Architecture
 
-To run a sync, send:
+```mermaid
+flowchart LR
+    Client["AI Clients<br/>(Claude · Cursor · Windsurf · VS Code · ChatGPT · Gemini CLI)"]
+    Gateway["DRIVE Universal MCP Gateway<br/>/api/mcp (Streamable HTTP)"]
+    Vault["AES-256-GCM Token Vault<br/>OAuth 2.1 · PKCE · CIMD · DCR"]
+    Scanner["NVIDIA SkillSpector<br/>Static Skill Scanner"]
+    MCPs["Upstream Remote MCPs<br/>GitHub · Supabase · Vercel · Photoroom · Recraft · fal.ai · ElevenLabs · ..."]
+    Skills["User Agent Skills Library"]
 
-```http
-POST /api/registry/sync
-Authorization: Bearer <REGISTRY_SYNC_SECRET>
+    Client <-->|"1 Endpoint"| Gateway
+    Gateway --> Vault
+    Gateway <-->|"Auto-Refreshed Bearer / OAuth"| MCPs
+    Gateway <--> Skills
+    Scanner -->|"SAFE Verdict Gate"| Skills
 ```
 
-The sync endpoint requires both server-only variables `SUPABASE_SERVICE_ROLE_KEY` and `REGISTRY_SYNC_SECRET`. Do not place either in client code or commit them to Git.
+---
 
-## NVIDIA SkillSpector security scanner
+## 1-Minute Quick Start
 
-Skill imports are gated by NVIDIA SkillSpector. Deploy the container in `security-scanner/` separately from Vercel, behind authenticated TLS ingress, then configure `DRIVE_SKILLSPECTOR_URL` and `DRIVE_SKILLSPECTOR_TOKEN` in Vercel. The scanner uses SkillSpector 2.13.1 with static analysis (`--no-llm`); Skill content is not sent to an LLM provider. SkillSpector may send dependency coordinates to OSV.dev for vulnerability lookups.
+1. Open **[drive-mcp-five.vercel.app/mcp](https://drive-mcp-five.vercel.app/mcp)** and sign in.
+2. Connect any MCPs from the **Directory** (or install a **1-Click Starter Pack**).
+3. Click **Setup** in the top bar (or copy the config for your AI client below):
 
-A Skill is importable only when the scanner returns a complete `SAFE` verdict for the entire retrieved Skill folder. The inspector resolves the GitHub tree and scans every regular file in the selected folder, with a 40-file cap, 250 KB per-file cap, 1 MB total cap, and fail-closed handling for truncated trees, symlinks, and submodules. It persists a deterministic bundle hash and per-file manifest alongside the SKILL.md hash. CAUTION, DO_NOT_INSTALL, scanner errors, incomplete reports, and hash mismatches are blocked. Runtime preparation, approval requests, and tool execution currently re-check the stored SKILL.md hash. Full bundle revalidation at each runtime/approval/execution boundary remains a required follow-up before treating source changes to supporting files as fully covered.
+### Cursor (`.cursor/mcp.json`)
+```json
+{
+  "mcpServers": {
+    "drive-mcp": {
+      "url": "https://drive-mcp-five.vercel.app/api/mcp"
+    }
+  }
+}
+```
 
-The scanner is defense-in-depth, not an antivirus guarantee or runtime sandbox. Keep the container non-root, unprivileged, resource-limited, ephemeral, and isolated from application secrets and internal networks. See [security-scanner/README.md](security-scanner/README.md) for deployment guidance.
+### Claude Desktop (`claude_desktop_config.json`)
+```json
+{
+  "mcpServers": {
+    "drive-mcp": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://drive-mcp-five.vercel.app/api/mcp"]
+    }
+  }
+}
+```
 
-## Custom remote MCP
+### VS Code (`.vscode/mcp.json`)
+```json
+{
+  "servers": {
+    "drive-mcp": {
+      "type": "http",
+      "url": "https://drive-mcp-five.vercel.app/api/mcp"
+    }
+  }
+}
+```
 
-The custom endpoint form uses Supabase email-link authentication. At this stage it accepts public HTTPS Streamable HTTP endpoints without credentials. It does not execute or probe the endpoint yet. Authentication methods that require stored credentials remain disabled until the encrypted secret store and remote transport checks are implemented.
+### Windsurf (`~/.codeium/windsurf/mcp_config.json`)
+```json
+{
+  "mcpServers": {
+    "drive-mcp": {
+      "serverUrl": "https://drive-mcp-five.vercel.app/api/mcp"
+    }
+  }
+}
+```
 
-Local STDIO packages are listed as package-based servers; they are not remotely connectable until an isolated execution runtime is available.
-
-## Security notes
-
-- Public directory rows are read-only to anonymous and authenticated users.
-- Registry writes and sync-run records are server-only.
-- Custom endpoint rows are protected by owner-scoped RLS policies.
-- The custom endpoint API rejects non-HTTPS URLs, embedded URL credentials, localhost and common private IPv4 ranges.
-- Do not execute package install commands from registry metadata.
-- Before connecting to remote endpoints, add DNS/IP resolution checks, redirect restrictions, egress controls, request timeouts and an encrypted credential vault.
-
-## Local development
-
+### Gemini CLI
 ```bash
+gemini mcp add --transport http drive-mcp https://drive-mcp-five.vercel.app/api/mcp
+```
+
+### ChatGPT
+Go to **Settings → Apps & Connectors → Create Connector** and paste:
+```text
+https://drive-mcp-five.vercel.app/api/mcp
+```
+
+---
+
+## Curated Built-In Starter Packs
+
+- **AI Media & Editing Pack**: Photo Sweat Shop (Remove BG, 2x/4x Upscale, Colorize), BackGone (Remove BG), Unmerge (Image Layer Splitter), Photoroom, Recraft (SVG & Image Edit), and ElevenLabs (Audio & Voice) — plus Cloudinary, fal.ai, ComfyUI Cloud, InVideo, HeyGen, and Tellers in the Directory.
+- **Fullstack Dev Pack**: Context7 Docs, GitHub MCP (All 19 Toolsets), Supabase MCP, and Vercel MCP.
+- **Web Research Pack**: Firecrawl Web Scraper, Exa AI Search, Tavily AI Search, and DeepWiki.
+
+---
+
+## Self-Hosting (Vercel + Supabase)
+
+### 1. Clone & install
+```bash
+git clone https://github.com/levinn68/drive-mcp.git
+cd drive-mcp
 npm install
 cp .env.example .env.local
+```
+
+### 2. Configure environment variables
+Set these in `.env.local` and your Vercel project settings:
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase publishable/anon key |
+| `SUPABASE_URL` | Yes | Server-side Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-only service role key (never expose with `NEXT_PUBLIC_`) |
+| `DRIVE_TOKEN_SECRET` | Recommended | 32+ char secret for AES-256-GCM token & OAuth state encryption |
+| `GOOGLE_CLIENT_ID` | Optional | Enables branded Google Sign-In on your own domain (hides `*.supabase.co`) |
+| `GOOGLE_CLIENT_SECRET` | Optional | Paired with `GOOGLE_CLIENT_ID` for `/api/auth/google/callback` |
+| `DRIVE_SKILLSPECTOR_URL` | Optional | HTTPS URL of your self-hosted [SkillSpector](./security-scanner/README.md) container |
+| `DRIVE_SKILLSPECTOR_TOKEN` | Optional | Bearer token for the SkillSpector scanner service |
+
+### 3. Branded Google Login (Hide `*.supabase.co`)
+By default, Supabase OAuth shows `<project-ref>.supabase.co` on Google's account picker. To show your own app name & domain instead:
+1. In **Google Cloud Console → Google Auth Platform → Branding**, set **App Name** to `DRIVE MCP`.
+2. In your Google OAuth Client, add `https://<your-domain>/api/auth/google/callback` to **Authorized redirect URIs**.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel and redeploy. DRIVE automatically switches to direct Google ID Token sign-in via your domain.
+
+### 4. Run locally
+```bash
 npm run dev
 ```
 
-## Checks
+---
 
-```bash
-npm run lint
-npm run build
-```
+## Security Model
 
-## Next milestones
+- **Owner-scoped RLS**: Every user's MCP connections, custom endpoints, and installed Skills are isolated by Supabase Row Level Security.
+- **Encrypted Token Vault**: Upstream OAuth access/refresh tokens and PATs are encrypted per user with AES-256-GCM before storage, with automatic refresh on expiry.
+- **Compact Signed OAuth State**: OAuth 2.1 state parameters are AES-256-GCM encrypted and self-contained (`drv1.*`), surviving mobile browser tab switches.
+- **SSRF & Endpoint Guardrails**: Custom remote MCP registration rejects non-HTTPS URLs, embedded credentials, localhost, and private IP ranges.
+- **Fail-Closed Skill Scanning**: Optional [NVIDIA SkillSpector](./security-scanner/README.md) integration statically audits imported Skill bundles before activation.
 
-1. Finish automated registry synchronization and schedule it.
-2. Add server detail pages, source provenance and compatibility checks.
-3. Implement DNS-aware SSRF protection and remote MCP initialization.
-4. Add encrypted credential storage and OAuth/API-key flows.
-5. Build the authenticated Streamable HTTP gateway and isolated STDIO runtime.
-6. Add integration tests and deployment checks.
+---
+
+## Contributing
+
+Contributions, curated MCP additions, and bug reports are welcome! Read [CONTRIBUTING.md](./CONTRIBUTING.md) to get started.
+
+## License
+
+MIT © 2026 [levinn68](https://github.com/levinn68)

@@ -1,10 +1,11 @@
 import "./globals.css";
 import "./compact-grid.css";
+import "./launch-features.css";
 import OAuthReturnBanner from "../components/oauth-return-banner";
 
 export const metadata = {
   title: "DRIVE | One Hub. Every Connection.",
-  description: "Universal MCP & Agent Skills Hub — connect 25,000+ MCP servers and Agent Skills from one Liquid Glass workspace.",
+  description: "Universal MCP & Agent Skills Hub — connect 10,000+ MCP servers and Agent Skills from one Liquid Glass workspace.",
   icons: {
     icon: [
       { url: "/drive-logo.png", type: "image/png", sizes: "256x256" },

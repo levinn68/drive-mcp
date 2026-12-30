@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   BookOpen,
@@ -615,6 +616,10 @@ export default function WorkspaceTabs({
         </button>
 
         <div className="app-top-actions">
+          <Link href="/roblox" className="top-pill-btn" title="Roblox Studio MCP setup">
+            <Terminal size={13} />
+            <span>Roblox</span>
+          </Link>
           <button
             type="button"
             className="top-pill-btn"

@@ -11,7 +11,6 @@ import {
   Gamepad2,
   Monitor,
   ShieldCheck,
-  Terminal,
   AlertTriangle,
 } from "lucide-react";
 

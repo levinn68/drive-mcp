@@ -69,7 +69,7 @@ export async function POST(request) {
     );
   }
 
-  // Direct Bearer / Personal Access Token save mode (persisted in Supabase + cookie)
+  // Direct Bearer / Personal Access Token save mode (persisted server-side in Supabase)
   if (bearerToken) {
     const { error } = await auth.supabase
       .from("user_mcp_connections")
@@ -90,13 +90,18 @@ export async function POST(request) {
     });
 
     const res = NextResponse.json({ mode: "bearer_saved", authorized: true, persisted });
-    res.cookies.set(`drive_mcp_tok_${connectionId.slice(0, 12)}`, bearerToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    // Clear any legacy per-MCP token cookies to prevent Vercel 494 REQUEST_HEADER_TOO_LARGE
+    for (const c of request.cookies.getAll()) {
+      if (c.name.startsWith("drive_mcp_tok_")) {
+        res.cookies.set(c.name, "", {
+          httpOnly: true,
+          secure: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: 0,
+        });
+      }
+    }
     return res;
   }
 

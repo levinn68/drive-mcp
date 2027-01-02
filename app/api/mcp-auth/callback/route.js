@@ -125,18 +125,17 @@ export async function GET(request) {
     )}`;
     const response = NextResponse.redirect(dest);
     response.cookies.delete("drive_upstream_oauth");
-    if (pending.connectionId) {
-      response.cookies.set(
-        `drive_mcp_tok_${String(pending.connectionId).slice(0, 12)}`,
-        tokenData.access_token,
-        {
+    // Clear any legacy per-MCP token cookies to prevent Vercel 494 REQUEST_HEADER_TOO_LARGE
+    for (const c of request.cookies.getAll()) {
+      if (c.name.startsWith("drive_mcp_tok_")) {
+        response.cookies.set(c.name, "", {
           httpOnly: true,
           secure: true,
           sameSite: "lax",
           path: "/",
-          maxAge: Number(tokenData.expires_in || 60 * 60 * 24 * 30),
-        }
-      );
+          maxAge: 0,
+        });
+      }
     }
     return response;
   } catch {

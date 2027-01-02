@@ -93,6 +93,7 @@ function AccountStatusPanel({ onNavigate, onOpenSetup, serverCount = 0 }) {
       const [connectionResponse, skillResponse] = await Promise.all([
         fetch("/api/connections", {
           headers: { Authorization: `Bearer ${currentSession.access_token}` },
+          credentials: "omit",
           cache: "no-store",
         }),
         supabase
@@ -101,9 +102,22 @@ function AccountStatusPanel({ onNavigate, onOpenSetup, serverCount = 0 }) {
           .eq("status", "enabled")
           .order("updated_at", { ascending: false }),
       ]);
-      const connectionData = await connectionResponse.json();
+      const rawConnText = await connectionResponse.text();
+      let connectionData = {};
+      try {
+        connectionData = rawConnText ? JSON.parse(rawConnText) : {};
+      } catch {
+        throw new Error(
+          connectionResponse.status === 494
+            ? "Session header too large (494). Tap Sign out and Sign in again to refresh."
+            : `Could not load MCP status (HTTP ${connectionResponse.status}).`
+        );
+      }
       if (!connectionResponse.ok) {
         throw new Error(connectionData.error || "Could not load MCP status.");
+      }
+      if (connectionData.sessionSlimmed) {
+        supabase.auth.refreshSession().catch(() => {});
       }
       if (skillResponse.error) throw new Error(skillResponse.error.message);
       setMcp((connectionData.connections || []).filter((item) => item.enabled));

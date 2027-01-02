@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { hydrateUserTokenVault } from "../../../lib/mcp-token-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,7 +106,6 @@ async function importRegistryEntry(auth, entry) {
     }
   }
 
-  // Fallback: save directly in user_custom_mcp_servers if admin upsert is unavailable
   const fallbackEndpoint =
     remotes.find((r) => typeof r?.url === "string" && r.url.startsWith("https://"))?.url ||
     (repoUrl && repoUrl.startsWith("https://") ? repoUrl : "");
@@ -150,6 +150,18 @@ async function importRegistryEntry(auth, entry) {
 export async function GET(request) {
   const auth = await getUserClient(request);
   if (auth.error) return auth.error;
+
+  // Auto-migrate legacy user_metadata.drive_mcp_tokens to Storage Vault so JWT shrinks immediately
+  let sessionSlimmed = false;
+  if (
+    auth.user.user_metadata?.drive_mcp_tokens &&
+    typeof auth.user.user_metadata.drive_mcp_tokens === "object" &&
+    Object.keys(auth.user.user_metadata.drive_mcp_tokens).length > 0
+  ) {
+    const { migrated } = await hydrateUserTokenVault(auth.user).catch(() => ({ migrated: false }));
+    sessionSlimmed = Boolean(migrated);
+  }
+
   const { data, error } = await auth.supabase
     .from("user_mcp_connections")
     .select("id,registry_server_id,custom_server_id,enabled,created_at,updated_at")
@@ -183,7 +195,7 @@ export async function GET(request) {
       : customById.get(row.custom_server_id) || null,
     kind: row.registry_server_id ? "registry" : "custom",
   }));
-  return json({ connections });
+  return json({ connections, sessionSlimmed });
 }
 
 export async function POST(request) {

@@ -179,6 +179,7 @@ export default function McpDirectoryGrid({
       }
       const res = await fetch("/api/connections", {
         headers: { Authorization: `Bearer ${session.access_token}` },
+        credentials: "omit",
         cache: "no-store",
       });
       if (!res.ok) return;

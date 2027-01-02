@@ -125,6 +125,7 @@ export function AddMcpButton({
 
       const response = await fetch("/api/connections", {
         method: "POST",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
@@ -284,26 +285,43 @@ export default function MyMcpPanel() {
       const [connRes, authStatusRes] = await Promise.all([
         fetch("/api/connections", {
           headers: { Authorization: `Bearer ${token}` },
+          credentials: "omit",
           cache: "no-store",
         }),
         fetch("/api/mcp-auth/status", {
           headers: { Authorization: `Bearer ${token}` },
+          credentials: "omit",
           cache: "no-store",
         }),
       ]);
-      const data = await connRes.json();
+      const rawConn = await connRes.text();
+      let data = {};
+      try {
+        data = rawConn ? JSON.parse(rawConn) : {};
+      } catch {
+        throw new Error(
+          connRes.status === 494
+            ? "Session header too large (494). Open Account → Sign out and Sign in again."
+            : `Could not load saved connections (HTTP ${connRes.status}).`
+        );
+      }
       if (!connRes.ok) {
         throw new Error(data.error || "Could not load saved connections.");
       }
       setConnections(Array.isArray(data.connections) ? data.connections : []);
+      let slimmed = Boolean(data.sessionSlimmed);
       if (authStatusRes.ok) {
-        const st = await authStatusRes.json();
+        const st = await authStatusRes.json().catch(() => ({}));
+        if (st.sessionSlimmed) slimmed = true;
         setAuthorizedPrefixes(
           new Set(Array.isArray(st.authorizedPrefixes) ? st.authorizedPrefixes : [])
         );
         setAuthorizedHosts(
           new Set(Array.isArray(st.authorizedHosts) ? st.authorizedHosts : [])
         );
+      }
+      if (slimmed) {
+        getSupabase()?.auth.refreshSession().catch(() => {});
       }
     } catch (err) {
       setBanner({ type: "error", text: err?.message || "Could not load saved connections." });
@@ -393,6 +411,7 @@ export default function MyMcpPanel() {
       if (!token) throw new Error("Sign in required.");
       const res = await fetch("/api/mcp-auth/tools", {
         method: "POST",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -591,6 +610,7 @@ export default function MyMcpPanel() {
       if (!token) throw new Error("Sign in again.");
       const response = await fetch(`/api/connections/${item.id}`, {
         method: "PATCH",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -619,6 +639,7 @@ export default function MyMcpPanel() {
       if (!token) throw new Error("Sign in again.");
       const response = await fetch(`/api/connections/${item.id}`, {
         method: "DELETE",
+        credentials: "omit",
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) {
